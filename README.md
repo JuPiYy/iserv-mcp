@@ -1,1 +1,278 @@
-# iserv-mcp
+# iServ MCP Server
+
+Read-only-MCP-Server für den iServ-Messenger. Der Server kommuniziert direkt
+mit iServ und stellt die MCP-Kommunikation über **Streamable HTTP** bereit.
+Eine REST-API oder ein separater Proxy ist nicht erforderlich.
+
+## Voraussetzungen
+
+- Python 3.10 oder neuer
+- gültiger iServ-Benutzeraccount
+- Netzwerkzugriff auf die iServ-Instanz
+
+## Installation
+
+```powershell
+python -m pip install -r requirements.txt
+```
+
+## Konfiguration
+
+### iServ-Zugang
+
+Diese Variablen sind erforderlich:
+
+| Variable | Pflicht | Beschreibung |
+|---|---:|---|
+| `ISERV_URL` | Ja | URL der iServ-Instanz, z. B. `https://are-intern.de` |
+| `ISERV_USERNAME` | Ja | iServ-Benutzername |
+| `ISERV_PASSWORD` | Ja | iServ-Passwort |
+
+### MCP-Server
+
+| Variable | Standard | Beschreibung |
+|---|---|---|
+| `MCP_HOST` | `127.0.0.1` | Adresse, auf der der Server lauscht |
+| `MCP_PORT` | `8000` | TCP-Port des MCP-Servers |
+| `MCP_PATH` | `/mcp` | URL-Pfad für Streamable HTTP |
+| `MCP_API_TOKEN` | kein Standardwert | Bearer-Token für MCP-Clients |
+| `MCP_DNS_REBIND_PROTECTION` | `true` | DNS-Rebind-Schutz aktivieren |
+| `MCP_ALLOWED_HOSTS` | automatisch lokal | Erlaubte `Host`-Header, kommasepariert |
+| `MCP_ALLOWED_ORIGINS` | leer | Erlaubte `Origin`-Header, kommasepariert |
+| `MCP_PUBLIC_URL` | leer | Öffentliche MCP-URL, z. B. NGROK-URL |
+| `MCP_TLS_ENABLED` | `true` | TLS aktivieren; mit `false` reines HTTP verwenden |
+| `MCP_TLS_CERTFILE` | automatisch | Pfad zu einem eigenen PEM-Zertifikat |
+| `MCP_TLS_KEYFILE` | automatisch | Pfad zum privaten PEM-Schlüssel |
+| `MCP_TLS_DIR` | `.mcp-certs` | Speicherort für automatisch erzeugte Zertifikate |
+
+`MCP_TLS_CERTFILE` und `MCP_TLS_KEYFILE` müssen gemeinsam gesetzt werden.
+Wenn beide nicht gesetzt sind und TLS aktiviert ist, erzeugt der Server beim
+Start ein selbst signiertes Zertifikat und einen privaten Schlüssel in
+`MCP_TLS_DIR`.
+
+## Start unter Windows
+
+```powershell
+$env:ISERV_URL = "https://ihre-iserv-instanz.de"
+$env:ISERV_USERNAME = "benutzername"
+$env:ISERV_PASSWORD = "passwort"
+$env:MCP_API_TOKEN = "ein-langer-zufälliger-token"
+
+python .\iserv_mcp_server.py
+```
+
+Standardmäßig ist der MCP-Endpunkt:
+
+```text
+https://127.0.0.1:8000/mcp
+```
+
+Jede MCP-Anfrage muss den Header `Authorization: Bearer <MCP_API_TOKEN>`
+enthalten. Der Server startet nicht, wenn `MCP_API_TOKEN` fehlt.
+
+Für lokales HTTP ohne TLS:
+
+```powershell
+$env:MCP_TLS_ENABLED = "false"
+python .\iserv_mcp_server.py
+```
+
+Eigene Zertifikate verwenden:
+
+```powershell
+$env:MCP_TLS_CERTFILE = "C:\Zertifikate\iserv-mcp.crt"
+$env:MCP_TLS_KEYFILE = "C:\Zertifikate\iserv-mcp.key"
+python .\iserv_mcp_server.py
+```
+
+Bei selbst signierten Zertifikaten muss der MCP-Client das Zertifikat
+akzeptieren oder als vertrauenswürdig importieren. Für externe Zugriffe
+sollten eigene Zertifikate, eine Firewall und eine Zugriffsbeschränkung
+verwendet werden.
+
+## MCP-Client konfigurieren
+
+Ein Client, der Streamable HTTP unterstützt, kann beispielsweise folgende URL
+verwenden:
+
+```text
+https://127.0.0.1:8000/mcp
+```
+
+Beispielkonfiguration:
+
+```json
+{
+  "mcpServers": {
+    "iserv": {
+      "url": "https://127.0.0.1:8000/mcp"
+    }
+  }
+}
+```
+
+Bei deaktiviertem TLS lautet die URL:
+
+```text
+http://127.0.0.1:8000/mcp
+```
+
+## Verfügbare MCP-Tools
+
+| Tool | Parameter | Beschreibung |
+|---|---|---|
+| `iserv_get_situational_context` | keine | Lokale Zeit, Zeitzone und Status ungelesener Nachrichten |
+| `iserv_list_rooms` | keine | Auflistung der Räume und ihrer `room_id` |
+| `iserv_get_room_messages` | `room_id`, optional `since`, `until` | Nachrichten eines Raums |
+| `iserv_get_rooms_messages` | `room_ids`, optional `since`, `until` | Nachrichten mehrerer Räume |
+| `iserv_get_unread_messages` | keine | Ungelesene Nachrichten, ohne sie als gelesen zu markieren |
+| `iserv_download_media` | `mxc` | Medienmetadaten ohne Weitergabe des Matrix-Tokens |
+| `iserv_extract_media_text` | `mxc`, optional `max_bytes`, `max_text_chars` | Textextraktion aus unterstützten Dokumenten |
+
+Zeitfilter `since` und `until` müssen timezone-aware ISO-8601-Zeitstempel
+sein. Räume werden ausschließlich über ihre eindeutige `room_id` adressiert.
+
+## Medienverarbeitung
+
+Die Textextraktion erfolgt im Speicher. Unterstützt werden:
+
+- PDF
+- DOCX
+- XLSX
+- PPTX
+- UTF-8-Text und Markdown
+
+Bilder, Audio und Video werden nicht per OCR oder Transkodierung verarbeitet.
+Standardmäßig sind Medien auf 10 MiB und extrahierter Text auf 100.000 Zeichen
+begrenzt.
+
+## Sicherheit
+
+- Nur read-only-Funktionen sind implementiert.
+- Passwörter, Cookies und Matrix-Access-Tokens werden nicht als Tool-Ergebnis
+  zurückgegeben.
+- Zugangsdaten niemals in Quellcode, Logs oder öffentliche Konfigurationsdateien
+  schreiben.
+- Der Standard-Bind ist auf `127.0.0.1` beschränkt.
+- Bei Netzwerkbetrieb TLS, Firewall-Regeln und vertrauenswürdige Clients
+  verwenden.
+
+Weitere technische Details stehen in
+[`API_DOCUMENTATION.md`](API_DOCUMENTATION.md).
+
+## Docker
+
+Docker und Docker Compose müssen installiert sein. Die Compose-Datei startet
+den MCP-Server als nicht privilegierten Benutzer, veröffentlicht den
+Host-Port aus `MCP_PORT` und persistiert automatisch erzeugte Zertifikate in
+dem Volume `iserv_mcp_certs`.
+
+### Docker Compose (empfohlen)
+
+Konfiguration anlegen:
+
+```powershell
+Copy-Item .env.example .env
+notepad .env
+```
+
+In `.env` mindestens `ISERV_URL`, `ISERV_USERNAME`, `ISERV_PASSWORD` und
+`MCP_API_TOKEN` anpassen. Danach starten:
+
+```powershell
+docker compose up --build -d
+docker compose ps
+docker compose logs -f iserv-mcp
+```
+
+Der MCP-Endpunkt ist standardmäßig:
+
+```text
+https://127.0.0.1:8000/mcp
+```
+
+Stoppen und Volume entfernen:
+
+```powershell
+docker compose down
+docker compose down -v
+```
+
+`docker compose down -v` löscht auch das gespeicherte selbst signierte
+Zertifikat. Beim nächsten Start wird ein neues Zertifikat erzeugt.
+
+### Docker ohne TLS für lokale Tests
+
+In `.env` setzen:
+
+```dotenv
+MCP_TLS_ENABLED=false
+MCP_PORT=8000
+```
+
+Dann neu starten:
+
+```powershell
+docker compose up --build -d
+```
+
+Der Endpunkt lautet dann `http://127.0.0.1:8000/mcp`.
+
+### Eigenes Zertifikat im Container
+
+Eigene Zertifikate müssen in den Container eingehängt werden. Ergänze
+beispielsweise in `docker-compose.yml`:
+
+```yaml
+    environment:
+      MCP_TLS_CERTFILE: /run/tls/iserv-mcp.crt
+      MCP_TLS_KEYFILE: /run/tls/iserv-mcp.key
+    volumes:
+      - iserv_mcp_certs:/var/lib/iserv-mcp/certs
+      - ./certs:/run/tls:ro
+```
+
+Beide Dateien müssen vorhanden sein; automatische Zertifikaterzeugung wird
+dann für diese Pfade nicht verwendet.
+
+### Docker mit NGROK
+
+Wenn NGROK auf den Docker-Port weiterleitet, muss die öffentliche URL in `.env`
+freigegeben werden:
+
+```dotenv
+MCP_PUBLIC_URL=https://ihre-subdomain.ngrok-free.app
+```
+
+Beispiel für einen Tunnel auf den veröffentlichten HTTP-Port:
+
+```powershell
+docker compose up --build -d
+ngrok http 8000
+```
+
+Bei aktiviertem TLS muss NGROK den HTTPS-Dienst erreichen oder TLS muss für
+den lokalen Tunnel deaktiviert werden. Der MCP-Client verwendet anschließend:
+
+```text
+https://ihre-subdomain.ngrok-free.app/mcp
+```
+
+Der `Authorization: Bearer <MCP_API_TOKEN>`-Header bleibt erforderlich.
+
+### Image direkt bauen und starten
+
+```powershell
+docker build -t iserv-mcp:local .
+docker run --rm `
+  --env-file .env `
+  -e MCP_HOST=0.0.0.0 `
+  -e MCP_TLS_DIR=/var/lib/iserv-mcp/certs `
+  -p 8000:8000 `
+  -v iserv_mcp_certs:/var/lib/iserv-mcp/certs `
+  iserv-mcp:local
+```
+
+Das Dockerfile setzt standardmäßig `MCP_HOST=0.0.0.0`,
+`MCP_PORT=8000` und `MCP_TLS_DIR=/var/lib/iserv-mcp/certs`. Alle übrigen
+Variablen werden über `--env-file` oder `-e` gesetzt.

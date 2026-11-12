@@ -1,0 +1,31 @@
+services:
+  iserv-mcp:
+    build:
+      context: .
+    image: iserv-mcp:local
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      MCP_HOST: 0.0.0.0
+      MCP_PORT: 8000
+      MCP_PATH: ${MCP_PATH:-/mcp}
+      MCP_TLS_DIR: /var/lib/iserv-mcp/certs
+    ports:
+      - "${MCP_PORT:-8000}:8000"
+    volumes:
+      - iserv_mcp_certs:/var/lib/iserv-mcp/certs
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          python -c "import socket;
+          s=socket.create_connection(('127.0.0.1', 8000), 2);
+          s.close()"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+volumes:
+  iserv_mcp_certs:
