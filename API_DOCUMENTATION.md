@@ -130,7 +130,7 @@ Identifikatoren; Nachrichtenabfragen verwenden ausschließlich `room_id`.
 
 ### Beispiel-Flow: Nachrichten aus Räumen abrufen
 
-1. `iserv_get_situational_context` aufrufen (lokale Zeit, Zeitzone, Status
+1. `iserv_context` aufrufen (lokale Zeit, Zeitzone, Status
    ungelesener Nachrichten).
 2. `iserv_list_rooms` aufrufen, um die gewünschten `room_id`-Werte zu erhalten.
 3. `iserv_messages` mit `room_ids` aufrufen, optional gefiltert über `since`
