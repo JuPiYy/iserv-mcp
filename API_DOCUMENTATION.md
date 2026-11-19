@@ -117,7 +117,7 @@ Beispiel für einen MCP-Client:
 
 | Tool | Parameter | Funktion |
 |---|---|---|
-| `iserv_get_situational_context` | keine | Lokale Zeit, Zeitzone und Status ungelesener Nachrichten |
+| `iserv_context` | keine | Lokale Zeit, Zeitzone und Status ungelesener Nachrichten |
 | `iserv_list_rooms` | keine | Räume mit eindeutiger `room_id` |
 | `iserv_messages` | `room_ids`, optional `since`/`until` | Nachrichten eines oder mehrerer Räume; Liste mit `{room_id, messages, error?}` pro Raum |
 | `iserv_get_unread_messages` | keine | Ungelesene Nachrichten, ohne sie als gelesen zu markieren |
@@ -125,7 +125,7 @@ Beispiel für einen MCP-Client:
 | `iserv_extract_media_text` | `mxc`, optional `max_bytes`/`max_text_chars` | Lokale Textextraktion aus unterstützten Dokumenten |
 
 Für Situational Awareness sollte ein MCP-Client zuerst
-`iserv_get_situational_context` aufrufen. Raum-Namen sind keine stabilen
+`iserv_context` aufrufen. Raum-Namen sind keine stabilen
 Identifikatoren; Nachrichtenabfragen verwenden ausschließlich `room_id`.
 
 ### Beispiel-Flow: Nachrichten aus Räumen abrufen

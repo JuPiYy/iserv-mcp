@@ -261,14 +261,14 @@ mcp = FastMCP(
     transport_security=_transport_security_settings(),
     instructions=(
         "Read-only access to iServ Messenger. Before using other iServ tools, "
-        "call iserv_get_situational_context for current local date/time/timezone "
+        "call iserv_context for current local date/time/timezone "
         "and unread-message status."
     ),
 )
 
 
-@mcp.tool(name="iserv_get_situational_context")
-def iserv_get_situational_context() -> Any:
+@mcp.tool(name="iserv_context")
+def iserv_context() -> Any:
     """Return local clock context plus unread status."""
     now = datetime.now().astimezone()
     result: dict[str, Any] = {
