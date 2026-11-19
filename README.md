@@ -123,14 +123,21 @@ http://127.0.0.1:8000/mcp
 |---|---|---|
 | `iserv_get_situational_context` | keine | Lokale Zeit, Zeitzone und Status ungelesener Nachrichten |
 | `iserv_list_rooms` | keine | Auflistung der Räume und ihrer `room_id` |
-| `iserv_get_room_messages` | `room_id`, optional `since`, `until` | Nachrichten eines Raums |
-| `iserv_get_rooms_messages` | `room_ids`, optional `since`, `until` | Nachrichten mehrerer Räume |
+| `iserv_messages` | `room_ids`, optional `since`, `until` | Nachrichten eines oder mehrerer Räume; Liste mit `{room_id, messages, error?}` pro Raum |
 | `iserv_get_unread_messages` | keine | Ungelesene Nachrichten, ohne sie als gelesen zu markieren |
 | `iserv_download_media` | `mxc` | Medienmetadaten ohne Weitergabe des Matrix-Tokens |
 | `iserv_extract_media_text` | `mxc`, optional `max_bytes`, `max_text_chars` | Textextraktion aus unterstützten Dokumenten |
 
 Zeitfilter `since` und `until` müssen timezone-aware ISO-8601-Zeitstempel
 sein. Räume werden ausschließlich über ihre eindeutige `room_id` adressiert.
+
+`iserv_messages` erwartet eine nicht-leere Liste von `room_ids`; genau ein
+Eintrag verhält sich wie die Abfrage nur dieses Raums. Die Antwort ist eine
+Liste mit einem Objekt pro Raum: `{room_id, messages, error?}`. Bei leerer
+oder ungültiger Liste wird ein strukturierter Fehler mit dem Code
+`invalid_room_ids` zurückgegeben. Schlägt die Abfrage eines einzelnen Raums
+fehl, enthält dessen Eintrag `messages: []` und einen `error` mit dem Code
+`invalid_room`, ohne die übrigen Räume zu beeinträchtigen.
 
 ## Medienverarbeitung
 
