@@ -299,33 +299,35 @@ def iserv_list_rooms() -> Any:
         return _error(error)
 
 
-@mcp.tool(name="iserv_get_room_messages")
-def iserv_get_room_messages(
-    room_id: str, since: str | None = None, until: str | None = None
-) -> Any:
-    if not room_id or not room_id.strip():
-        return _error(IservMcpError("room_id ist erforderlich.", code="invalid_room_id"))
-    try:
-        _validate_range(since, until)
-        with authenticated_session() as (session, auth, base_url):
-            room = find_room_by_id(session, auth, base_url, room_id)
-            return get_last_messages(
-                session, auth, base_url, room,
-                parse_iso8601(since, "since") if since else None,
-                parse_iso8601(until, "until") if until else None,
-            )
-    except IservMcpError as error:
-        return _error(error)
-    except ValueError as error:
-        return _error(IservMcpError(str(error), code="invalid_timestamp"))
-
-
-@mcp.tool(name="iserv_get_rooms_messages")
-def iserv_get_rooms_messages(
+@mcp.tool(name="iserv_messages")
+def iserv_messages(
     room_ids: list[str], since: str | None = None, until: str | None = None
 ) -> Any:
-    if not room_ids or any(not isinstance(room_id, str) or not room_id.strip() for room_id in room_ids):
-        return _error(IservMcpError("room_ids muss mindestens eine nicht-leere room_id enthalten.", code="invalid_room_ids"))
+    """Return messages for one or more rooms.
+
+    The result is a list with one entry per requested room_id:
+    {"room_id": ..., "messages": [...], "error": {...}?}.
+    A single-element room_ids behaves like a query for just that room.
+    Empty or invalid room_ids yield a structured error with code
+    "invalid_room_ids"; per-room failures are reported in that room's
+    entry with code "invalid_room". `since`/`until` must be
+    timezone-aware ISO-8601 timestamps.
+    """
+    if (
+        not isinstance(room_ids, list)
+        or not room_ids
+        or any(
+            not isinstance(room_id, str) or not room_id.strip()
+            for room_id in room_ids
+        )
+    ):
+        return _error(
+            IservMcpError(
+                "room_ids muss mindestens eine nicht-leere room_id enthalten.",
+                code="invalid_room_ids",
+            )
+        )
+
     try:
         _validate_range(since, until)
         since_value = parse_iso8601(since, "since") if since else None
@@ -342,10 +344,16 @@ def iserv_get_rooms_messages(
                         ),
                     })
                 except ValueError as error:
-                    results.append({"room_id": room_id, "messages": [], "error": {"code": "invalid_room", "message": str(error)}})
+                    results.append({
+                        "room_id": room_id,
+                        "messages": [],
+                        "error": {"code": "invalid_room", "message": str(error)},
+                    })
         return results
     except IservMcpError as error:
         return _error(error)
+    except ValueError as error:
+        return _error(IservMcpError(str(error), code="invalid_timestamp"))
 
 
 @mcp.tool(name="iserv_get_unread_messages")

@@ -119,8 +119,7 @@ Beispiel für einen MCP-Client:
 |---|---|---|
 | `iserv_get_situational_context` | keine | Lokale Zeit, Zeitzone und Status ungelesener Nachrichten |
 | `iserv_list_rooms` | keine | Räume mit eindeutiger `room_id` |
-| `iserv_get_room_messages` | `room_id`, optional `since`/`until` | Nachrichten eines Raums |
-| `iserv_get_rooms_messages` | `room_ids`, optional `since`/`until` | Nachrichten mehrerer Räume |
+| `iserv_messages` | `room_ids`, optional `since`/`until` | Nachrichten eines oder mehrerer Räume; Liste mit `{room_id, messages, error?}` pro Raum |
 | `iserv_get_unread_messages` | keine | Ungelesene Nachrichten, ohne sie als gelesen zu markieren |
 | `iserv_download_media` | `mxc` | Sichere Medienmetadaten ohne Matrix-Token |
 | `iserv_extract_media_text` | `mxc`, optional `max_bytes`/`max_text_chars` | Lokale Textextraktion aus unterstützten Dokumenten |
@@ -128,6 +127,47 @@ Beispiel für einen MCP-Client:
 Für Situational Awareness sollte ein MCP-Client zuerst
 `iserv_get_situational_context` aufrufen. Raum-Namen sind keine stabilen
 Identifikatoren; Nachrichtenabfragen verwenden ausschließlich `room_id`.
+
+### Beispiel-Flow: Nachrichten aus Räumen abrufen
+
+1. `iserv_get_situational_context` aufrufen (lokale Zeit, Zeitzone, Status
+   ungelesener Nachrichten).
+2. `iserv_list_rooms` aufrufen, um die gewünschten `room_id`-Werte zu erhalten.
+3. `iserv_messages` mit `room_ids` aufrufen, optional gefiltert über `since`
+   und `until` (timezone-aware ISO-8601, z. B. `2026-01-01T00:00:00+01:00`).
+
+Die Antwort von `iserv_messages` ist eine Liste mit einem Eintrag pro
+angefragtem Raum. Ein Aufruf mit genau einer `room_id` verhält sich wie die
+Abfrage nur dieses Raums:
+
+```json
+[
+  {
+    "room_id": "!abc:server",
+    "messages": [
+      {
+        "room_id": "!abc:server",
+        "room_name": "Beispielraum",
+        "sender": "Max Mustermann",
+        "body": "Hallo zusammen",
+        "sent_at": "2026-01-01T12:00:00+01:00",
+        "event_id": "$event1"
+      }
+    ]
+  },
+  {
+    "room_id": "!def:server",
+    "messages": [],
+    "error": {
+      "code": "invalid_room",
+      "message": "Kein Raum gefunden: !def:server"
+    }
+  }
+]
+```
+
+Leere oder ungültige `room_ids` liefern stattdessen einen einzelnen
+strukturierten Fehler mit dem Code `invalid_room_ids`.
 
 Die verfügbaren Nachrichten werden serverseitig direkt über die iServ-Web-
 und Matrix-Schnittstellen geladen. iServ-Passwörter, Cookies und Matrix-
@@ -144,7 +184,12 @@ OCR oder Transkodierung verarbeitet und liefern leeren Text.
 ## Fehler und Datenschutz
 
 Fehler werden als strukturierte Tool-Antwort mit `error.code` und
-`error.message` zurückgegeben. Zugangsdaten und Nachrichteninhalte dürfen
+`error.message` zurückgegeben. Mögliche Codes von `iserv_messages`:
+`invalid_room_ids` (leere oder ungültige `room_ids`), `invalid_timestamp`
+und `invalid_timestamp_range` (ungültige Zeitfilter `since`/`until`),
+`invalid_room` (pro Raum, z. B. unbekannte `room_id`) sowie
+`authentication_error` und `upstream_error` bei Anmelde- bzw. iServ-Problemen.
+Zugangsdaten und Nachrichteninhalte dürfen
 nicht in Logs oder Quellcode gespeichert werden. Der Server sollte nur für das
 eigene autorisierte iServ-Konto und nur für vertrauenswürdige MCP-Clients
 erreichbar sein.
