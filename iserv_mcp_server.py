@@ -1,4 +1,16 @@
-"""Read-only iServ MCP server with Streamable HTTP transport."""
+"""Read-only iServ MCP server with Streamable HTTP transport.
+
+Language policy (binding; also documented in README.md and
+API_DOCUMENTATION.md):
+
+- Tool descriptions (the docstrings below), the FastMCP server
+  ``instructions`` and this module docstring are in **English**, because
+  MCP clients are international.
+- Runtime error messages (``error.message``) are in **German**; the
+  machine-readable ``error.code`` is language-neutral. Errors are always
+  returned as a structured ``{"error": {"code": ..., "message": ...}}``
+  object.
+"""
 
 from __future__ import annotations
 
@@ -258,16 +270,53 @@ mcp = FastMCP(
     streamable_http_path=os.environ.get("MCP_PATH", "/mcp"),
     transport_security=_transport_security_settings(),
     instructions=(
-        "Read-only access to iServ Messenger. Before using other iServ tools, "
-        "call iserv_context for current local date/time/timezone "
-        "and unread-message status."
+        "Read-only MCP tools for the iServ Messenger. No write operations are "
+        "implemented; passwords, cookies and Matrix access tokens are never "
+        "returned in tool results. "
+        "Recommended call flow: "
+        "1) call iserv_context FIRST for the server's local date, time, "
+        "timezone and the unread-message status (situational awareness); "
+        "2) call iserv_list_rooms to get the stable room_id values of all "
+        "joined rooms; "
+        "3) call iserv_messages with those room_ids (optional since/until "
+        "ISO-8601 time filters) for room history, or iserv_unread_messages "
+        "for unread messages only. "
+        "Optionally call iserv_download_media with an mxc:// URL from a "
+        "message's media field to get media metadata (server-side "
+        "authenticated, in-memory only, max 10 MiB, no token returned). "
+        "Tool descriptions are in English; runtime error messages are in "
+        "German and are always returned as a structured "
+        '{"error": {"code": ..., "message": ...}} object.'
     ),
 )
 
 
 @mcp.tool(name="iserv_context")
 def iserv_context() -> Any:
-    """Return local clock context plus unread status."""
+    """Return local clock context plus the unread-message status.
+
+    Purpose:
+        Provides situational awareness for a consuming agent: the server's
+        local date, time, weekday, timezone (name and UTC offset) and whether
+        unread iServ Messenger messages exist (count). The unread check is
+        read-only and never marks messages as read.
+
+    When to call:
+        Call this FIRST, before any other iServ tool, so the agent knows the
+        current local time (needed to interpret since/until filters and the
+        sent_at timestamps of messages) and whether unread messages are
+        waiting.
+
+    Parameters:
+        None.
+
+    Errors:
+        This tool does not fail hard. If the iServ lookup fails, the result
+        still contains all clock fields plus "unread_available": null,
+        "unread_count": null and an embedded "error" object. Typical codes:
+        missing_iserv_url, missing_iserv_username, missing_iserv_password,
+        invalid_iserv_url, authentication_error, upstream_error.
+    """
     now = datetime.now().astimezone()
     result: dict[str, Any] = {
         "current_date": now.date().isoformat(),
@@ -290,6 +339,27 @@ def iserv_context() -> Any:
 
 @mcp.tool(name="iserv_list_rooms")
 def iserv_list_rooms() -> Any:
+    """List all joined iServ Messenger rooms with their stable room_id values.
+
+    Purpose:
+        Returns one entry per joined room with "name", "room_id" and
+        "last_message_sent_at", sorted by the latest message (newest first).
+        Room names are NOT stable identifiers; every other tool addresses
+        rooms exclusively by their unique room_id.
+
+    When to call:
+        Call AFTER iserv_context and BEFORE iserv_messages, in order to
+        resolve the room_id values that iserv_messages requires.
+
+    Parameters:
+        None.
+
+    Errors:
+        Returned as a structured {"error": {"code", "message"}} object.
+        Typical codes: missing_iserv_url, missing_iserv_username,
+        missing_iserv_password, invalid_iserv_url, authentication_error,
+        upstream_error.
+    """
     try:
         with authenticated_session() as (session, auth, base_url):
             return list_room_details(session, auth, base_url)
@@ -301,15 +371,44 @@ def iserv_list_rooms() -> Any:
 def iserv_messages(
     room_ids: list[str], since: str | None = None, until: str | None = None
 ) -> Any:
-    """Return messages for one or more rooms.
+    """Return messages from one or more iServ Messenger rooms.
 
-    The result is a list with one entry per requested room_id:
-    {"room_id": ..., "messages": [...], "error": {...}?}.
-    A single-element room_ids behaves like a query for just that room.
-    Empty or invalid room_ids yield a structured error with code
-    "invalid_room_ids"; per-room failures are reported in that room's
-    entry with code "invalid_room". `since`/`until` must be
-    timezone-aware ISO-8601 timestamps.
+    Purpose:
+        Fetches the message history of the given rooms, newest first. The
+        result is a list with exactly one entry per requested room_id:
+        {"room_id": ..., "messages": [...], "error": {...}?}. Each message
+        contains room_id, room_name, sender (display name), body, sent_at
+        (ISO-8601 with UTC offset, local server time), event_id and optional
+        media / reply_to details.
+
+    When to call:
+        Call AFTER iserv_context and iserv_list_rooms, and pass the room_id
+        values returned by iserv_list_rooms. Use iserv_unread_messages instead
+        if only unread messages are needed.
+
+    Parameters:
+        room_ids (required): non-empty list of room_id strings, e.g.
+            ["!abc:server"]. A single-element list behaves like a query for
+            just that room.
+        since (optional): ISO-8601 timestamp WITH timezone, e.g.
+            "2026-01-01T00:00:00+01:00" or "2026-01-01T00:00:00Z"; messages
+            strictly before this time are excluded. The value is normalized
+            to UTC internally. Default: omitted = no lower bound (full
+            available history).
+        until (optional): same format; messages at or after this time are
+            excluded (exclusive upper bound). Normalized to UTC internally.
+            Default: omitted = no upper bound. Must be later than since.
+
+    Errors:
+        A top-level structured {"error": {"code", "message"}} is returned
+        for: invalid_room_ids (room_ids empty, not a list, or containing
+        non-string/blank entries), invalid_timestamp (since/until malformed
+        or missing a timezone), invalid_timestamp_range (since >= until),
+        missing_iserv_url / missing_iserv_username / missing_iserv_password,
+        invalid_iserv_url, authentication_error, upstream_error.
+        A failure of a single room does NOT abort the call: that room's
+        entry contains "messages": [] and an "error" with code invalid_room,
+        while the other rooms are still returned.
     """
     if (
         not isinstance(room_ids, list)
@@ -356,6 +455,29 @@ def iserv_messages(
 
 @mcp.tool(name="iserv_unread_messages")
 def iserv_unread_messages() -> Any:
+    """Return unread iServ Messenger messages without marking them as read.
+
+    Purpose:
+        Lists the unread messages across all joined rooms, newest first, with
+        the same message fields as iserv_messages (room_id, room_name,
+        sender, body, sent_at, event_id, optional media / reply_to). The
+        tool is strictly read-only: no message is marked as read.
+
+    When to call:
+        Call AFTER iserv_context (its unread_count tells whether this call is
+        worthwhile). Use this instead of iserv_messages when only unread
+        messages are needed; use iserv_list_rooms + iserv_messages for full
+        room history.
+
+    Parameters:
+        None.
+
+    Errors:
+        Returned as a structured {"error": {"code", "message"}} object.
+        Typical codes: missing_iserv_url, missing_iserv_username,
+        missing_iserv_password, invalid_iserv_url, authentication_error,
+        upstream_error.
+    """
     try:
         with authenticated_session() as (session, auth, base_url):
             return get_unread_messages(session, auth, base_url)
@@ -365,6 +487,30 @@ def iserv_unread_messages() -> Any:
 
 @mcp.tool(name="iserv_download_media")
 def iserv_download_media(mxc: str) -> Any:
+    """Return metadata for a Matrix media file without exposing any token.
+
+    Purpose:
+        Downloads the media server-side with the authenticated session, in
+        memory only and limited to 10 MiB, and returns ONLY metadata: mxc,
+        mime_type, filename and content_length (size in bytes). Neither the
+        media content nor the Matrix access token is ever returned.
+
+    When to call:
+        Call with the mxc:// URL from a message's "media.mxc_url" field
+        (returned by iserv_messages / iserv_unread_messages) whenever metadata
+        about an attached file is needed.
+
+    Parameters:
+        mxc (required): Matrix media URI of the form
+            "mxc://<server>/<media_id>", e.g. "mxc://example.org/AbCdEf".
+
+    Errors:
+        Returned as a structured {"error": {"code", "message"}} object.
+        Typical codes: invalid_mxc (not a well-formed mxc:// URI),
+        media_too_large (larger than 10 MiB), missing_iserv_url,
+        missing_iserv_username, missing_iserv_password, invalid_iserv_url,
+        authentication_error, upstream_error.
+    """
     try:
         with authenticated_session() as (session, auth, base_url):
             data, content_type, filename = _download_media_content(

@@ -123,17 +123,27 @@ Beispiel für einen MCP-Client:
 | `iserv_unread_messages` | keine | Ungelesene Nachrichten, ohne sie als gelesen zu markieren |
 | `iserv_download_media` | `mxc` | Sichere Medienmetadaten ohne Matrix-Token |
 
-Für Situational Awareness sollte ein MCP-Client zuerst
-`iserv_context` aufrufen. Raum-Namen sind keine stabilen
-Identifikatoren; Nachrichtenabfragen verwenden ausschließlich `room_id`.
+Raum-Namen sind keine stabilen Identifikatoren; Nachrichtenabfragen verwenden ausschließlich `room_id`.
+
+### Empfohlener Aufruf-Flow
+
+1. `iserv_context` **zuerst** aufrufen (lokale Zeit, Zeitzone, Status
+   ungelesener Nachrichten). Der Aufruf schlägt nicht hart fehl; bei einem
+   iServ-Fehler enthält das Ergebnis zusätzlich `unread_available: null`,
+   `unread_count: null` und ein eingebettetes `error`-Objekt.
+2. `iserv_list_rooms` aufrufen, um die stabilen `room_id`-Werte aller
+   beigetretenen Räume zu erhalten.
+3. `iserv_messages` mit `room_ids` aus Schritt 2 aufrufen, optional gefiltert
+   über `since` und `until` (timezone-aware ISO-8601, z. B.
+   `2026-01-01T00:00:00+01:00`; `Z` als UTC-Suffix ist zulässig; intern wird
+   nach UTC normalisiert; ohne Angabe gilt keine Unter-/Obergrenze) **oder**
+   `iserv_unread_messages` aufrufen, wenn nur ungelesene Nachrichten benötigt
+   werden.
+
+Optional kann anschließend `iserv_download_media` mit einer `mxc://`-URL aus
+bem `media`-Feld einer Nachricht aufgerufen werden.
 
 ### Beispiel-Flow: Nachrichten aus Räumen abrufen
-
-1. `iserv_context` aufrufen (lokale Zeit, Zeitzone, Status
-   ungelesener Nachrichten).
-2. `iserv_list_rooms` aufrufen, um die gewünschten `room_id`-Werte zu erhalten.
-3. `iserv_messages` mit `room_ids` aufrufen, optional gefiltert über `since`
-   und `until` (timezone-aware ISO-8601, z. B. `2026-01-01T00:00:00+01:00`).
 
 Die Antwort von `iserv_messages` ist eine Liste mit einem Eintrag pro
 angefragtem Raum. Ein Aufruf mit genau einer `room_id` verhält sich wie die
@@ -180,14 +190,30 @@ Speicher (begrenzt auf 10 MiB) und liefert ausschließlich Metadaten wie
 MIME-Typ, Dateiname und Größe in Bytes. Eine Textextraktion aus Dokumenten
 ist nicht implementiert.
 
-## Fehler und Datenschutz
+## Fehler, Datenschutz und Sprache
 
 Fehler werden als strukturierte Tool-Antwort mit `error.code` und
-`error.message` zurückgegeben. Mögliche Codes von `iserv_messages`:
-`invalid_room_ids` (leere oder ungültige `room_ids`), `invalid_timestamp`
-und `invalid_timestamp_range` (ungültige Zeitfilter `since`/`until`),
-`invalid_room` (pro Raum, z. B. unbekannte `room_id`) sowie
-`authentication_error` und `upstream_error` bei Anmelde- bzw. iServ-Problemen.
+`error.message` zurückgegeben (`iserv_context` bettet das `error`-Objekt
+stattdessen in sein Ergebnis ein). Mögliche Codes:
+
+| Code | Bedeutung | Typische Tools |
+|---|---|---|
+| `missing_iserv_url` / `missing_iserv_username` / `missing_iserv_password` | Umgebungsvariable fehlt | alle |
+| `invalid_iserv_url` | `ISERV_URL` ist ungültig | alle |
+| `authentication_error` | Anmeldung an iServ fehlgeschlagen | alle |
+| `upstream_error` | iServ-Anfrage (Netzwerk/HTTP) fehlgeschlagen | alle |
+| `invalid_room_ids` | `room_ids` leer, keine Liste oder mit Leer-/Nicht-String-Einträgen | `iserv_messages` |
+| `invalid_timestamp` | `since`/`until` fehlerhaft oder ohne Zeitzone | `iserv_messages` |
+| `invalid_timestamp_range` | `since` liegt nicht vor `until` | `iserv_messages` |
+| `invalid_room` | pro Raum: unbekannte `room_id` (Eintrag mit `messages: []`) | `iserv_messages` |
+| `invalid_mxc` | `mxc` ist keine gültige `mxc://`-URL | `iserv_download_media` |
+| `media_too_large` | Medium größer als 10 MiB | `iserv_download_media` |
+
+**Sprachentscheidung:** Tool-Beschreibungen (Docstrings), die
+`instructions` des MCP-Servers und die Modul-Dokumentation sind englisch,
+da MCP-Clients international sind. Laufzeit-Fehlermeldungen
+(`error.message`) sind deutsch; der `error.code` ist sprachneutral.
+
 Zugangsdaten und Nachrichteninhalte dürfen
 nicht in Logs oder Quellcode gespeichert werden. Der Server sollte nur für das
 eigene autorisierte iServ-Konto und nur für vertrauenswürdige MCP-Clients

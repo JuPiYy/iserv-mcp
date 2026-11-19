@@ -138,6 +138,30 @@ oder ungültiger Liste wird ein strukturierter Fehler mit dem Code
 fehl, enthält dessen Eintrag `messages: []` und einen `error` mit dem Code
 `invalid_room`, ohne die übrigen Räume zu beeinträchtigen.
 
+## Empfohlener Aufruf-Flow
+
+Für einen konsumierenden MCP-Agenten empfiehlt sich folgender Ablauf:
+
+1. `iserv_context` – **zuerst** aufrufen: lokale Zeit, Zeitzone und Status
+   ungelesener Nachrichten (Situational Awareness; `unread_count` zeigt, ob
+   sich Schritt 3b lohnt).
+2. `iserv_list_rooms` – Raumliste mit den stabilen `room_id`-Werten abrufen.
+3. `iserv_messages` mit den `room_id`-Werten aus Schritt 2 (optional gefiltert
+   über `since`/`until`) **oder** `iserv_unread_messages` für ungelesene
+   Nachrichten.
+
+`iserv_download_media` kann anschließend mit einer `mxc://`-URL aus dem
+`media`-Feld einer Nachricht aufgerufen werden.
+
+## Sprache der Tool-Beschreibungen und Fehlermeldungen
+
+- Tool-Beschreibungen (Docstrings), die `instructions` des MCP-Servers und die
+  Modul-Dokumentation sind **englisch**, da MCP-Clients international sind.
+- Laufzeit-Fehlermeldungen (`error.message`) bleiben **deutsch**; der
+  maschinenlesbare `error.code` ist sprachneutral. Fehler werden immer
+  strukturiert als `{"error": {"code": ..., "message": ...}}` zurückgegeben
+  (`iserv_context` bettet den Fehler stattdessen in sein Ergebnis-Objekt ein).
+
 ## Medien
 
 `iserv_download_media` lädt ein Medium serverseitig authentifiziert im
