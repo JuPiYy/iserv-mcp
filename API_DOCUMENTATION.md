@@ -122,7 +122,6 @@ Beispiel für einen MCP-Client:
 | `iserv_messages` | `room_ids`, optional `since`/`until` | Nachrichten eines oder mehrerer Räume; Liste mit `{room_id, messages, error?}` pro Raum |
 | `iserv_unread_messages` | keine | Ungelesene Nachrichten, ohne sie als gelesen zu markieren |
 | `iserv_download_media` | `mxc` | Sichere Medienmetadaten ohne Matrix-Token |
-| `iserv_extract_media_text` | `mxc`, optional `max_bytes`/`max_text_chars` | Lokale Textextraktion aus unterstützten Dokumenten |
 
 Für Situational Awareness sollte ein MCP-Client zuerst
 `iserv_context` aufrufen. Raum-Namen sind keine stabilen
@@ -174,12 +173,12 @@ und Matrix-Schnittstellen geladen. iServ-Passwörter, Cookies und Matrix-
 Access-Tokens werden nicht als Tool-Ergebnis zurückgegeben. Schreibende
 Aktionen sind nicht implementiert.
 
-## Medienverarbeitung
+## Medien
 
-Medien werden nur im Speicher verarbeitet. Die Standardgrenze beträgt 10 MiB
-Eingabedaten und 100.000 Zeichen Text. Unterstützt werden PDF, DOCX, XLSX,
-PPTX sowie UTF-8-Text und Markdown. Bilder, Audio und Video werden nicht per
-OCR oder Transkodierung verarbeitet und liefern leeren Text.
+`iserv_download_media` lädt Medien serverseitig authentifiziert nur im
+Speicher (begrenzt auf 10 MiB) und liefert ausschließlich Metadaten wie
+MIME-Typ, Dateiname und Größe in Bytes. Eine Textextraktion aus Dokumenten
+ist nicht implementiert.
 
 ## Fehler und Datenschutz
 

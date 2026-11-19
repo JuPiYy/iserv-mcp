@@ -126,7 +126,6 @@ http://127.0.0.1:8000/mcp
 | `iserv_messages` | `room_ids`, optional `since`, `until` | Nachrichten eines oder mehrerer Räume; Liste mit `{room_id, messages, error?}` pro Raum |
 | `iserv_unread_messages` | keine | Ungelesene Nachrichten, ohne sie als gelesen zu markieren |
 | `iserv_download_media` | `mxc` | Medienmetadaten ohne Weitergabe des Matrix-Tokens |
-| `iserv_extract_media_text` | `mxc`, optional `max_bytes`, `max_text_chars` | Textextraktion aus unterstützten Dokumenten |
 
 Zeitfilter `since` und `until` müssen timezone-aware ISO-8601-Zeitstempel
 sein. Räume werden ausschließlich über ihre eindeutige `room_id` adressiert.
@@ -139,19 +138,12 @@ oder ungültiger Liste wird ein strukturierter Fehler mit dem Code
 fehl, enthält dessen Eintrag `messages: []` und einen `error` mit dem Code
 `invalid_room`, ohne die übrigen Räume zu beeinträchtigen.
 
-## Medienverarbeitung
+## Medien
 
-Die Textextraktion erfolgt im Speicher. Unterstützt werden:
-
-- PDF
-- DOCX
-- XLSX
-- PPTX
-- UTF-8-Text und Markdown
-
-Bilder, Audio und Video werden nicht per OCR oder Transkodierung verarbeitet.
-Standardmäßig sind Medien auf 10 MiB und extrahierter Text auf 100.000 Zeichen
-begrenzt.
+`iserv_download_media` lädt ein Medium serverseitig authentifiziert im
+Speicher und liefert ausschließlich Metadaten (MIME-Typ, Dateiname, Größe
+in Bytes). Die Download-Größe ist auf 10 MiB begrenzt. Eine Textextraktion
+aus Dokumenten findet nicht statt.
 
 ## Sicherheit
 
