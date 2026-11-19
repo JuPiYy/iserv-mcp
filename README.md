@@ -125,7 +125,7 @@ http://127.0.0.1:8000/mcp
 | `iserv_list_rooms` | keine | Auflistung der Räume und ihrer `room_id` |
 | `iserv_messages` | `room_ids`, optional `since`, `until`, `window_hours` | Nachrichten eines oder mehrerer Räume (Default: letzte 24 Stunden); Liste mit `{room_id, room_name, messages, error?}` pro Raum |
 | `iserv_unread_messages` | optional `since`, `until`, `window_hours` | Ungelesene Nachrichten als Raum-Objekt-Liste (Default: letzte 24 Stunden), ohne sie als gelesen zu markieren |
-| `iserv_download_media` | `mxc` | Medienmetadaten ohne Weitergabe des Matrix-Tokens |
+| `iserv_download_media` | `mxc` | Metadaten **und** vollständiger Dateiinhalt (base64 als EmbeddedResource) ohne Weitergabe des Matrix-Tokens |
 
 Zeitfilter `since` und `until` müssen timezone-aware ISO-8601-Zeitstempel
 sein (z. B. `2026-01-01T00:00:00+01:00` oder `2026-01-01T00:00:00Z`); intern
@@ -193,7 +193,12 @@ Für einen konsumierenden MCP-Agenten empfiehlt sich folgender Ablauf:
    Default-Zeitfenster).
 
 `iserv_download_media` kann anschließend mit einer `mxc://`-URL aus dem
-`media`-Feld einer Nachricht aufgerufen werden.
+`media`-Feld einer Nachricht aufgerufen werden. Es liefert neben den
+Metadaten (Text-Block mit `filename`, `mime_type`, `size`) immer auch den
+vollständigen Dateiinhalt als EmbeddedResource (base64-kodierter Blob,
+`uri` = mxc-URI, `mimeType` = tatsächlicher MIME-Typ). Clients sollen die
+EmbeddedResource als Datei behandeln (abspeichern/anhängen), nicht als zu
+lesenden Text.
 
 ## Sprache der Tool-Beschreibungen und Fehlermeldungen
 
@@ -206,10 +211,20 @@ Für einen konsumierenden MCP-Agenten empfiehlt sich folgender Ablauf:
 
 ## Medien
 
-`iserv_download_media` lädt ein Medium serverseitig authentifiziert im
-Speicher und liefert ausschließlich Metadaten (MIME-Typ, Dateiname, Größe
-in Bytes). Die Download-Größe ist auf 10 MiB begrenzt. Eine Textextraktion
-aus Dokumenten findet nicht statt.
+`iserv_download_media` lädt ein Medium serverseitig authentifiziert
+vollständig im Speicher (in-memory, ohne temporäre Dateien) und liefert
+**Metadaten und Inhalt**: Das Tool-Result enthält immer zwei
+Inhaltsblöcke — einen Text-Block mit den Metadaten (`mxc`, `filename`,
+`mime_type`, `size` in Bytes) und eine EmbeddedResource mit
+`BlobResourceContents` (`blob` = base64-kodierter Dateiinhalt, `uri` =
+mxc-URI, `mimeType` = tatsächlicher MIME-Typ), analog zum offiziellen
+MCP-Filesystem-Referenz-Server. Die Download-Größe ist auf 10 MiB begrenzt
+(harte Grenze; größere Dateien liefern `media_too_large` ohne partiellen
+Blob). Eine Textextraktion aus Dokumenten findet nicht statt. Access-Token
+und Cookies werden ausschließlich serverseitig verwendet und erscheinen
+niemals im Tool-Result. Clients sollen die EmbeddedResource als Datei
+behandeln (abspeichern/anhängen), nicht als in das Kontextfenster zu
+lesenden Text.
 
 ## Sicherheit
 
