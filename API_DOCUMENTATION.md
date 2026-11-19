@@ -118,9 +118,9 @@ Beispiel für einen MCP-Client:
 | Tool | Parameter | Funktion |
 |---|---|---|
 | `iserv_context` | keine | Lokale Zeit, Zeitzone und Status ungelesener Nachrichten |
-| `iserv_list_rooms` | keine | Räume mit eindeutiger `room_id` |
-| `iserv_messages` | `room_ids`, optional `since`/`until` | Nachrichten eines oder mehrerer Räume; Liste mit `{room_id, messages, error?}` pro Raum |
-| `iserv_unread_messages` | keine | Ungelesene Nachrichten, ohne sie als gelesen zu markieren |
+| `iserv_list_rooms` | keine | Räume mit eindeutiger `room_id` und `last_message_sent_at` (ISO-8601 UTC, `Z`) |
+| `iserv_messages` | `room_ids`, optional `since`/`until`/`window_hours` | Nachrichten eines oder mehrerer Räume (Default: letzte 24 Stunden); Liste mit `{room_id, room_name, messages, error?}` pro Raum |
+| `iserv_unread_messages` | optional `since`/`until`/`window_hours` | Ungelesene Nachrichten als Raum-Objekt-Liste (Default: letzte 24 Stunden), ohne sie als gelesen zu markieren |
 | `iserv_download_media` | `mxc` | Sichere Medienmetadaten ohne Matrix-Token |
 
 Raum-Namen sind keine stabilen Identifikatoren; Nachrichtenabfragen verwenden ausschließlich `room_id`.
@@ -136,9 +136,16 @@ Raum-Namen sind keine stabilen Identifikatoren; Nachrichtenabfragen verwenden au
 3. `iserv_messages` mit `room_ids` aus Schritt 2 aufrufen, optional gefiltert
    über `since` und `until` (timezone-aware ISO-8601, z. B.
    `2026-01-01T00:00:00+01:00`; `Z` als UTC-Suffix ist zulässig; intern wird
-   nach UTC normalisiert; ohne Angabe gilt keine Unter-/Obergrenze) **oder**
-   `iserv_unread_messages` aufrufen, wenn nur ungelesene Nachrichten benötigt
-   werden.
+   nach UTC normalisiert) **oder** `iserv_unread_messages` aufrufen, wenn nur
+   ungelesene Nachrichten benötigt werden.
+
+**Default-Zeitfenster:** Ohne Angabe von `since`/`until` liefern beide Tools
+nur Nachrichten der letzten 24 Stunden (`window_hours`, Default `24`,
+Zahl `>= 0`; `window_hours: 0` deaktiviert das Fenster). Sobald `since`
+**oder** `until` explizit übergeben wird, überschreibt dieser Wert den
+Default vollständig — das Default-Fenster wird dann nicht zusätzlich
+angewendet; eine fehlende Grenze bleibt unbeschränkt. Untergrenze inklusiv,
+Obergrenze exklusiv.
 
 Optional kann anschließend `iserv_download_media` mit einer `mxc://`-URL aus
 bem `media`-Feld einer Nachricht aufgerufen werden.
@@ -147,25 +154,39 @@ bem `media`-Feld einer Nachricht aufgerufen werden.
 
 Die Antwort von `iserv_messages` ist eine Liste mit einem Eintrag pro
 angefragtem Raum. Ein Aufruf mit genau einer `room_id` verhält sich wie die
-Abfrage nur dieses Raums:
+Abfrage nur dieses Raums. `room_id` und `room_name` stehen einmalig auf der
+Raum-Ebene; jede Nachricht enthält nur `sender`, `body` und `sent_at`
+(ISO-8601 in UTC mit `Z`-Suffix, z. B. `2026-11-19T08:14:14Z`):
 
 ```json
 [
   {
     "room_id": "!abc:server",
+    "room_name": "Beispielraum",
     "messages": [
       {
-        "room_id": "!abc:server",
-        "room_name": "Beispielraum",
         "sender": "Max Mustermann",
         "body": "Hallo zusammen",
-        "sent_at": "2026-01-01T12:00:00+01:00",
-        "event_id": "$event1"
+        "sent_at": "2026-11-19T08:14:14Z"
+      },
+      {
+        "sender": "Erika Musterfrau",
+        "body": "Antwort mit Anhang",
+        "sent_at": "2026-11-19T08:15:00Z",
+        "reply_to": {"event_id": "$event1"},
+        "media": {
+          "mxc_url": "mxc://server/AbCdEf",
+          "filename": "bild.png",
+          "mimetype": "image/png",
+          "size": 12345,
+          "download_url": "/api/media/download?mxc=mxc%3A%2F%2Fserver%2FAbCdEf"
+        }
       }
     ]
   },
   {
     "room_id": "!def:server",
+    "room_name": null,
     "messages": [],
     "error": {
       "code": "invalid_room",
@@ -174,6 +195,22 @@ Abfrage nur dieses Raums:
   }
 ]
 ```
+
+**Nachrichtenfelder im Detail:** Pro Nachricht werden nur `sender`
+(Display-Name), `body` und `sent_at` zurückgegeben. `room_name` und
+`room_id` erscheinen ausschließlich auf der Raum-Ebene. `event_id` wird nur
+mitgeliefert, wenn es für die `reply_to`-Referenzierung benötigt wird (z. B.
+bei einer Nachricht, auf die eine andere Nachricht des Ergebnisses antwortet,
+oder als eingebettete `reply_to`-Zielnachricht). `reply_to` enthält die
+referenzierte `event_id`. Der `media`-Block ist auf `mxc_url`, `filename`
+und `mimetype` gekürzt; `size` und `download_url` werden optional
+beibehalten. Alle Zeitstempel in den Tool-Ausgaben (`sent_at`,
+`last_message_sent_at`) sind einheitlich ISO-8601 in UTC mit `Z`-Suffix.
+
+`iserv_unread_messages` liefert dieselbe Raum-Objekt-Struktur
+(`[{room_id, room_name, messages}]`), allerdings nur für Räume mit
+ungelesenen Nachrichten innerhalb des Zeitfensters; innerhalb eines Raums
+sind die Nachrichten neueste zuerst sortiert.
 
 Leere oder ungültige `room_ids` liefern stattdessen einen einzelnen
 strukturierten Fehler mit dem Code `invalid_room_ids`.
@@ -203,8 +240,9 @@ stattdessen in sein Ergebnis ein). Mögliche Codes:
 | `authentication_error` | Anmeldung an iServ fehlgeschlagen | alle |
 | `upstream_error` | iServ-Anfrage (Netzwerk/HTTP) fehlgeschlagen | alle |
 | `invalid_room_ids` | `room_ids` leer, keine Liste oder mit Leer-/Nicht-String-Einträgen | `iserv_messages` |
-| `invalid_timestamp` | `since`/`until` fehlerhaft oder ohne Zeitzone | `iserv_messages` |
-| `invalid_timestamp_range` | `since` liegt nicht vor `until` | `iserv_messages` |
+| `invalid_timestamp` | `since`/`until` fehlerhaft oder ohne Zeitzone | `iserv_messages`, `iserv_unread_messages` |
+| `invalid_timestamp_range` | `since` liegt nicht vor `until` | `iserv_messages`, `iserv_unread_messages` |
+| `invalid_window_hours` | `window_hours` ist keine Zahl `>= 0` | `iserv_messages`, `iserv_unread_messages` |
 | `invalid_room` | pro Raum: unbekannte `room_id` (Eintrag mit `messages: []`) | `iserv_messages` |
 | `invalid_mxc` | `mxc` ist keine gültige `mxc://`-URL | `iserv_download_media` |
 | `media_too_large` | Medium größer als 10 MiB | `iserv_download_media` |
