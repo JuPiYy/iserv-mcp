@@ -356,8 +356,8 @@ def iserv_messages(
         return _error(IservMcpError(str(error), code="invalid_timestamp"))
 
 
-@mcp.tool(name="iserv_get_unread_messages")
-def iserv_get_unread_messages() -> Any:
+@mcp.tool(name="iserv_unread_messages")
+def iserv_unread_messages() -> Any:
     try:
         with authenticated_session() as (session, auth, base_url):
             return get_unread_messages(session, auth, base_url)
