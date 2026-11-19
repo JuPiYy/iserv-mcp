@@ -19,7 +19,6 @@ def test_tool_schemas_are_read_only() -> None:
         "iserv_messages",
         "iserv_unread_messages",
         "iserv_download_media",
-        "iserv_extract_media_text",
     }
     assert tools["iserv_messages"].inputSchema["required"] == ["room_ids"]
     assert not any(name.startswith(("send", "mark", "write", "delete")) for name in tools)
@@ -143,16 +142,6 @@ def test_messages_passes_parsed_time_window(monkeypatch) -> None:
     assert "invalid" not in result[0].text
     assert captured["since"] == datetime(2025, 12, 31, 23, 0, tzinfo=timezone.utc)
     assert captured["until"] == datetime(2026, 1, 2, 0, 0, tzinfo=timezone.utc)
-
-
-def test_media_limits_are_bounded() -> None:
-    result = asyncio.run(
-        iserv_mcp_server.mcp.call_tool(
-            "iserv_extract_media_text",
-            {"mxc": "mxc://server/id", "max_bytes": 0},
-        )
-    )
-    assert "invalid_max_bytes" in result[0].text
 
 
 def test_bearer_token_validation_is_case_insensitive_for_scheme() -> None:

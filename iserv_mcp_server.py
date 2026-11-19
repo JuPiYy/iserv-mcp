@@ -21,11 +21,6 @@ from cryptography.x509.oid import NameOID
 from mcp.server.fastmcp import FastMCP
 from mcp.server.transport_security import TransportSecuritySettings
 
-from iserv_media_extractor import (
-    DEFAULT_MAX_BYTES,
-    DEFAULT_MAX_TEXT_CHARS,
-    extract_media_text,
-)
 from iserv_messenger_rooms import (
     authenticate_messenger,
     find_room_by_id,
@@ -37,6 +32,9 @@ from iserv_messenger_rooms import (
     normalize_host,
     parse_iso8601,
 )
+
+
+MAX_MEDIA_BYTES = 10 * 1024 * 1024
 
 
 class IservMcpError(RuntimeError):
@@ -370,7 +368,7 @@ def iserv_download_media(mxc: str) -> Any:
     try:
         with authenticated_session() as (session, auth, base_url):
             data, content_type, filename = _download_media_content(
-                session, auth, base_url, mxc, max_bytes=DEFAULT_MAX_BYTES
+                session, auth, base_url, mxc, max_bytes=MAX_MEDIA_BYTES
             )
         return {
             "mxc": mxc,
@@ -381,33 +379,6 @@ def iserv_download_media(mxc: str) -> Any:
         }
     except IservMcpError as error:
         return _error(error)
-
-
-@mcp.tool(name="iserv_extract_media_text")
-def iserv_extract_media_text(
-    mxc: str,
-    max_bytes: int | None = None,
-    max_text_chars: int | None = None,
-) -> Any:
-    byte_limit = max_bytes if max_bytes is not None else DEFAULT_MAX_BYTES
-    text_limit = max_text_chars if max_text_chars is not None else DEFAULT_MAX_TEXT_CHARS
-    if not 1 <= byte_limit <= DEFAULT_MAX_BYTES:
-        return _error(IservMcpError(f"max_bytes muss zwischen 1 und {DEFAULT_MAX_BYTES} liegen.", code="invalid_max_bytes"))
-    if not 1 <= text_limit <= DEFAULT_MAX_TEXT_CHARS:
-        return _error(IservMcpError(f"max_text_chars muss zwischen 1 und {DEFAULT_MAX_TEXT_CHARS} liegen.", code="invalid_max_text_chars"))
-    try:
-        with authenticated_session() as (session, auth, base_url):
-            data, content_type, filename = _download_media_content(
-                session, auth, base_url, mxc, max_bytes=byte_limit
-            )
-        return extract_media_text(
-            data, mxc=mxc, mime_type=content_type, filename=filename,
-            max_text_chars=text_limit,
-        ).as_dict()
-    except (IservMcpError, ValueError) as error:
-        if isinstance(error, IservMcpError):
-            return _error(error)
-        return _error(IservMcpError(str(error), code="invalid_media"))
 
 
 def _certificate_paths() -> tuple[Path, Path, bool]:
