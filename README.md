@@ -121,7 +121,7 @@ http://127.0.0.1:8000/mcp
 
 | Tool | Parameter | Beschreibung |
 |---|---|---|
-| `iserv_get_situational_context` | keine | Lokale Zeit, Zeitzone und Status ungelesener Nachrichten |
+| `iserv_context` | keine | Lokale Zeit, Zeitzone und Status ungelesener Nachrichten |
 | `iserv_list_rooms` | keine | Auflistung der Räume und ihrer `room_id` |
 | `iserv_messages` | `room_ids`, optional `since`, `until` | Nachrichten eines oder mehrerer Räume; Liste mit `{room_id, messages, error?}` pro Raum |
 | `iserv_get_unread_messages` | keine | Ungelesene Nachrichten, ohne sie als gelesen zu markieren |

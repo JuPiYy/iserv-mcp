@@ -14,7 +14,7 @@ from iserv_mcp_server import IservMcpError
 def test_tool_schemas_are_read_only() -> None:
     tools = {tool.name: tool for tool in asyncio.run(iserv_mcp_server.mcp.list_tools())}
     assert set(tools) == {
-        "iserv_get_situational_context",
+        "iserv_context",
         "iserv_list_rooms",
         "iserv_messages",
         "iserv_get_unread_messages",
@@ -34,7 +34,7 @@ def test_situational_context_has_clock_and_unread_status(monkeypatch) -> None:
         ),
     )
     result = asyncio.run(
-        iserv_mcp_server.mcp.call_tool("iserv_get_situational_context", {})
+        iserv_mcp_server.mcp.call_tool("iserv_context", {})
     )
     payload = "\n".join(block.text for block in result)
     assert '"unread_available": true' in payload
