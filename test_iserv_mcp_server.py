@@ -17,7 +17,7 @@ def test_tool_schemas_are_read_only() -> None:
         "iserv_context",
         "iserv_list_rooms",
         "iserv_messages",
-        "iserv_get_unread_messages",
+        "iserv_unread_messages",
         "iserv_download_media",
         "iserv_extract_media_text",
     }
