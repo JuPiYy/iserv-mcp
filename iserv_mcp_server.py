@@ -14,10 +14,12 @@ API_DOCUMENTATION.md):
 
 from __future__ import annotations
 
+import base64
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 import hmac
 import ipaddress
+import json
 import os
 from pathlib import Path
 import re
@@ -32,6 +34,7 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 from cryptography.x509.oid import NameOID
 from mcp.server.fastmcp import FastMCP
 from mcp.server.transport_security import TransportSecuritySettings
+from mcp.types import BlobResourceContents, EmbeddedResource, TextContent
 
 from iserv_messenger_rooms import (
     DEFAULT_MESSAGE_WINDOW_HOURS,
@@ -298,8 +301,10 @@ mcp = FastMCP(
         "returned, configurable via window_hours) for room history, or "
         "iserv_unread_messages for unread messages only. "
         "Optionally call iserv_download_media with an mxc:// URL from a "
-        "message's media field to get media metadata (server-side "
-        "authenticated, in-memory only, max 10 MiB, no token returned). "
+        "message's media field to get the media metadata AND the full file "
+        "content (server-side authenticated, in-memory only, max 10 MiB, "
+        "returned as a text block with the metadata plus an embedded "
+        "resource with the base64-encoded content; no token returned). "
         "Tool descriptions are in English; runtime error messages are in "
         "German and are always returned as a structured "
         '{"error": {"code": ..., "message": ...}} object.'
@@ -575,25 +580,38 @@ def iserv_unread_messages(
 
 @mcp.tool(name="iserv_download_media")
 def iserv_download_media(mxc: str) -> Any:
-    """Return metadata for a Matrix media file without exposing any token.
+    """Return metadata AND the full content of a Matrix media file.
 
     Purpose:
         Downloads the media server-side with the authenticated session, in
-        memory only and limited to 10 MiB, and returns ONLY metadata: mxc,
-        mime_type, filename and content_length (size in bytes). Neither the
-        media content nor the Matrix access token is ever returned.
+        memory only and limited to 10 MiB (hard limit; larger files are
+        rejected with media_too_large and no partial content is returned).
+        The tool result always contains exactly two content blocks:
+
+        1. a text block with the metadata as JSON: "mxc", "filename",
+           "mime_type" and "size" (size in bytes);
+        2. an embedded resource (BlobResourceContents) with the complete
+           file content base64-encoded in "blob", "uri" set to the mxc://
+           URI and "mimeType" set to the actual MIME type of the file.
+
+        Clients should treat the embedded resource as a FILE (save it or
+        attach it), not as text to be read into the context window.
+
+        The Matrix access token, cookies and credentials are used only
+        server-side and are NEVER part of the tool result.
 
     When to call:
         Call with the mxc:// URL from a message's "media.mxc_url" field
-        (returned by iserv_messages / iserv_unread_messages) whenever metadata
-        about an attached file is needed.
+        (returned by iserv_messages / iserv_unread_messages) whenever the
+        attached file itself is needed, not just its metadata.
 
     Parameters:
         mxc (required): Matrix media URI of the form
             "mxc://<server>/<media_id>", e.g. "mxc://example.org/AbCdEf".
 
     Errors:
-        Returned as a structured {"error": {"code", "message"}} object.
+        Returned as a structured {"error": {"code", "message"}} object in a
+        single text block (no embedded resource is returned on error).
         Typical codes: invalid_mxc (not a well-formed mxc:// URI),
         media_too_large (larger than 10 MiB), missing_iserv_url,
         missing_iserv_username, missing_iserv_password, invalid_iserv_url,
@@ -604,13 +622,26 @@ def iserv_download_media(mxc: str) -> Any:
             data, content_type, filename = _download_media_content(
                 session, auth, base_url, mxc, max_bytes=MAX_MEDIA_BYTES
             )
-        return {
+        metadata = {
             "mxc": mxc,
-            "mime_type": content_type,
             "filename": filename,
-            "content_length": len(data),
-            "note": "Das Medium wurde serverseitig authentifiziert; kein Matrix-Token wird zurückgegeben.",
+            "mime_type": content_type,
+            "size": len(data),
         }
+        return [
+            TextContent(
+                type="text",
+                text=json.dumps(metadata, ensure_ascii=False, indent=2),
+            ),
+            EmbeddedResource(
+                type="resource",
+                resource=BlobResourceContents(
+                    uri=mxc,
+                    mimeType=content_type,
+                    blob=base64.b64encode(data).decode("ascii"),
+                ),
+            ),
+        ]
     except IservMcpError as error:
         return _error(error)
 

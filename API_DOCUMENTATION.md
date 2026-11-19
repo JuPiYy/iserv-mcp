@@ -121,7 +121,7 @@ Beispiel für einen MCP-Client:
 | `iserv_list_rooms` | keine | Räume mit eindeutiger `room_id` und `last_message_sent_at` (ISO-8601 UTC, `Z`) |
 | `iserv_messages` | `room_ids`, optional `since`/`until`/`window_hours` | Nachrichten eines oder mehrerer Räume (Default: letzte 24 Stunden); Liste mit `{room_id, room_name, messages, error?}` pro Raum |
 | `iserv_unread_messages` | optional `since`/`until`/`window_hours` | Ungelesene Nachrichten als Raum-Objekt-Liste (Default: letzte 24 Stunden), ohne sie als gelesen zu markieren |
-| `iserv_download_media` | `mxc` | Sichere Medienmetadaten ohne Matrix-Token |
+| `iserv_download_media` | `mxc` | Medienmetadaten **und** vollständiger Dateiinhalt (base64-EmbeddedResource), ohne Matrix-Token |
 
 Raum-Namen sind keine stabilen Identifikatoren; Nachrichtenabfragen verwenden ausschließlich `room_id`.
 
@@ -148,7 +148,8 @@ angewendet; eine fehlende Grenze bleibt unbeschränkt. Untergrenze inklusiv,
 Obergrenze exklusiv.
 
 Optional kann anschließend `iserv_download_media` mit einer `mxc://`-URL aus
-bem `media`-Feld einer Nachricht aufgerufen werden.
+dem `media`-Feld einer Nachricht aufgerufen werden. Es liefert Metadaten
+**und** den vollständigen Dateiinhalt (siehe Abschnitt „Medien“).
 
 ### Beispiel-Flow: Nachrichten aus Räumen abrufen
 
@@ -222,10 +223,47 @@ Aktionen sind nicht implementiert.
 
 ## Medien
 
-`iserv_download_media` lädt Medien serverseitig authentifiziert nur im
-Speicher (begrenzt auf 10 MiB) und liefert ausschließlich Metadaten wie
-MIME-Typ, Dateiname und Größe in Bytes. Eine Textextraktion aus Dokumenten
-ist nicht implementiert.
+`iserv_download_media` lädt das Medium serverseitig authentifiziert
+vollständig im Speicher (in-memory, ohne temporäre Dateien, begrenzt auf
+10 MiB) und liefert **Metadaten und Inhalt**. Das Tool-Result enthält immer
+exakt zwei Inhaltsblöcke:
+
+1. einen **Text-Block** mit den Metadaten als JSON:
+   `{"mxc": ..., "filename": ..., "mime_type": ..., "size": ...}`
+   (`size` = Größe in Bytes);
+2. eine **EmbeddedResource** mit `BlobResourceContents`:
+   `blob` = base64-kodierter Dateiinhalt, `uri` = die `mxc://`-URI,
+   `mimeType` = der tatsächliche MIME-Typ der Datei (analog zum offiziellen
+   MCP-Filesystem-Referenz-Server).
+
+```json
+[
+  {
+    "type": "text",
+    "text": "{\n  \"mxc\": \"mxc://server/AbCdEf\",\n  \"filename\": \"bild.png\",\n  \"mime_type\": \"image/png\",\n  \"size\": 12345\n}"
+  },
+  {
+    "type": "resource",
+    "resource": {
+      "uri": "mxc://server/AbCdEf",
+      "mimeType": "image/png",
+      "blob": "aVZCT1JXSU5H..."
+    }
+  }
+]
+```
+
+Clients sollen die EmbeddedResource als **Datei** behandeln
+(abspeichern/anhängen), nicht als zu lesenden Text, damit das
+Kontextfenster nicht gesprengt wird. Die 10-MiB-Grenze ist eine harte
+Grenze: Größere Dateien liefern `media_too_large` und **keinen** partiellen
+Blob. Es gibt keinen separaten Modus und keine zusätzlichen Parameter — der
+Inhalt wird immer mitgeliefert. Eine Textextraktion aus Dokumenten ist nicht
+implementiert. Matrix-Access-Token und Cookies werden ausschließlich
+serverseitig verwendet und erscheinen niemals im Tool-Result. Bei einem
+Fehler besteht das Result aus einem einzelnen Text-Block mit dem
+strukturierten `{"error": {"code", "message"}}`-Objekt (kein
+EmbeddedResource).
 
 ## Fehler, Datenschutz und Sprache
 
