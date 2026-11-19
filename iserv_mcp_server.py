@@ -34,6 +34,7 @@ from mcp.server.fastmcp import FastMCP
 from mcp.server.transport_security import TransportSecuritySettings
 
 from iserv_messenger_rooms import (
+    DEFAULT_MESSAGE_WINDOW_HOURS,
     authenticate_messenger,
     find_room_by_id,
     get_last_messages,
@@ -204,6 +205,20 @@ def _validate_range(since: str | None, until: str | None) -> None:
         )
 
 
+def _validate_window_hours(window_hours: Any) -> float:
+    if isinstance(window_hours, bool) or not isinstance(window_hours, (int, float)):
+        raise IservMcpError(
+            "'window_hours' muss eine Zahl größer oder gleich 0 sein.",
+            code="invalid_window_hours",
+        )
+    if window_hours < 0:
+        raise IservMcpError(
+            "'window_hours' darf nicht negativ sein.",
+            code="invalid_window_hours",
+        )
+    return float(window_hours)
+
+
 def _filename_from_disposition(value: str | None) -> str | None:
     if not value:
         return None
@@ -279,8 +294,9 @@ mcp = FastMCP(
         "2) call iserv_list_rooms to get the stable room_id values of all "
         "joined rooms; "
         "3) call iserv_messages with those room_ids (optional since/until "
-        "ISO-8601 time filters) for room history, or iserv_unread_messages "
-        "for unread messages only. "
+        "ISO-8601 time filters; without them only the last 24 hours are "
+        "returned, configurable via window_hours) for room history, or "
+        "iserv_unread_messages for unread messages only. "
         "Optionally call iserv_download_media with an mxc:// URL from a "
         "message's media field to get media metadata (server-side "
         "authenticated, in-memory only, max 10 MiB, no token returned). "
@@ -327,13 +343,14 @@ def iserv_context() -> Any:
     }
     try:
         with authenticated_session() as (session, auth, base_url):
-            unread = get_unread_messages(session, auth, base_url)
+            unread_rooms = get_unread_messages(session, auth, base_url)
     except IservMcpError as error:
         result.update(
             unread_available=None, unread_count=None, error=error.as_dict()
         )
         return result
-    result.update(unread_available=bool(unread), unread_count=len(unread))
+    unread_count = sum(len(room.get("messages", [])) for room in unread_rooms)
+    result.update(unread_available=unread_count > 0, unread_count=unread_count)
     return result
 
 
@@ -369,17 +386,32 @@ def iserv_list_rooms() -> Any:
 
 @mcp.tool(name="iserv_messages")
 def iserv_messages(
-    room_ids: list[str], since: str | None = None, until: str | None = None
+    room_ids: list[str],
+    since: str | None = None,
+    until: str | None = None,
+    window_hours: float = DEFAULT_MESSAGE_WINDOW_HOURS,
 ) -> Any:
     """Return messages from one or more iServ Messenger rooms.
 
     Purpose:
         Fetches the message history of the given rooms, newest first. The
         result is a list with exactly one entry per requested room_id:
-        {"room_id": ..., "messages": [...], "error": {...}?}. Each message
-        contains room_id, room_name, sender (display name), body, sent_at
-        (ISO-8601 with UTC offset, local server time), event_id and optional
-        media / reply_to details.
+        {"room_id": ..., "room_name": ..., "messages": [...], "error":
+        {...}?}. room_id and room_name appear once per room object, never
+        per message. Each message contains only sender (display name),
+        body and sent_at (ISO-8601 UTC with "Z" suffix, e.g.
+        "2026-11-19T08:14:14Z"); "event_id" is included only when needed
+        for reply_to referencing, and "media" / "reply_to" are optional.
+        The media block contains only mxc_url, filename, mimetype and
+        optionally size / download_url.
+
+    Time window:
+        By default ONLY the messages of the last 24 hours are returned
+        (configurable via window_hours), so large rooms do not paginate
+        back to the beginning. If "since" OR "until" is passed explicitly,
+        that value overrides the default completely and NO default window
+        is applied additionally (a missing bound stays unbounded).
+        window_hours = 0 disables the default window (full history).
 
     When to call:
         Call AFTER iserv_context and iserv_list_rooms, and pass the room_id
@@ -392,18 +424,23 @@ def iserv_messages(
             just that room.
         since (optional): ISO-8601 timestamp WITH timezone, e.g.
             "2026-01-01T00:00:00+01:00" or "2026-01-01T00:00:00Z"; messages
-            strictly before this time are excluded. The value is normalized
-            to UTC internally. Default: omitted = no lower bound (full
-            available history).
+            strictly before this time are excluded (inclusive lower bound).
+            The value is normalized to UTC internally. Default: omitted
+            together with until = last window_hours hours (24).
         until (optional): same format; messages at or after this time are
             excluded (exclusive upper bound). Normalized to UTC internally.
-            Default: omitted = no upper bound. Must be later than since.
+            Default: omitted together with since = no upper bound beyond
+            the default window. Must be later than since.
+        window_hours (optional): default time window in hours, a number
+            >= 0; default 24 (last 24 hours). Only applied when neither
+            since nor until is given. 0 disables the default window.
 
     Errors:
         A top-level structured {"error": {"code", "message"}} is returned
         for: invalid_room_ids (room_ids empty, not a list, or containing
         non-string/blank entries), invalid_timestamp (since/until malformed
         or missing a timezone), invalid_timestamp_range (since >= until),
+        invalid_window_hours (window_hours not a number >= 0),
         missing_iserv_url / missing_iserv_username / missing_iserv_password,
         invalid_iserv_url, authentication_error, upstream_error.
         A failure of a single room does NOT abort the call: that room's
@@ -427,6 +464,7 @@ def iserv_messages(
 
     try:
         _validate_range(since, until)
+        window = _validate_window_hours(window_hours)
         since_value = parse_iso8601(since, "since") if since else None
         until_value = parse_iso8601(until, "until") if until else None
         results: list[dict[str, Any]] = []
@@ -436,13 +474,21 @@ def iserv_messages(
                     room = find_room_by_id(session, auth, base_url, room_id)
                     results.append({
                         "room_id": room_id,
+                        "room_name": room[0],
                         "messages": get_last_messages(
-                            session, auth, base_url, room, since_value, until_value
+                            session,
+                            auth,
+                            base_url,
+                            room,
+                            since_value,
+                            until_value,
+                            window_hours=window,
                         ),
                     })
                 except ValueError as error:
                     results.append({
                         "room_id": room_id,
+                        "room_name": None,
                         "messages": [],
                         "error": {"code": "invalid_room", "message": str(error)},
                     })
@@ -454,14 +500,31 @@ def iserv_messages(
 
 
 @mcp.tool(name="iserv_unread_messages")
-def iserv_unread_messages() -> Any:
+def iserv_unread_messages(
+    since: str | None = None,
+    until: str | None = None,
+    window_hours: float = DEFAULT_MESSAGE_WINDOW_HOURS,
+) -> Any:
     """Return unread iServ Messenger messages without marking them as read.
 
     Purpose:
-        Lists the unread messages across all joined rooms, newest first, with
-        the same message fields as iserv_messages (room_id, room_name,
-        sender, body, sent_at, event_id, optional media / reply_to). The
-        tool is strictly read-only: no message is marked as read.
+        Lists the unread messages across all joined rooms as a list of room
+        objects: [{"room_id": ..., "room_name": ..., "messages": [...]}]
+        (rooms without messages inside the time window are omitted; within
+        each room the messages are newest first). room_id and room_name
+        appear once per room object, never per message. Each message
+        contains only sender (display name), body and sent_at (ISO-8601
+        UTC with "Z" suffix, e.g. "2026-11-19T08:14:14Z"); "event_id" is
+        included only when needed for reply_to referencing, and "media" /
+        "reply_to" are optional. The tool is strictly read-only: no
+        message is marked as read.
+
+    Time window:
+        By default ONLY unread messages of the last 24 hours are returned
+        (configurable via window_hours). If "since" OR "until" is passed
+        explicitly, that value overrides the default completely and NO
+        default window is applied additionally. window_hours = 0 disables
+        the default window.
 
     When to call:
         Call AFTER iserv_context (its unread_count tells whether this call is
@@ -470,19 +533,44 @@ def iserv_unread_messages() -> Any:
         room history.
 
     Parameters:
-        None.
+        since (optional): ISO-8601 timestamp WITH timezone; unread messages
+            strictly before this time are excluded (inclusive lower bound).
+            Normalized to UTC internally. Default: omitted together with
+            until = last window_hours hours (24).
+        until (optional): same format; messages at or after this time are
+            excluded (exclusive upper bound). Default: omitted together
+            with since = no upper bound beyond the default window.
+            Must be later than since.
+        window_hours (optional): default time window in hours, a number
+            >= 0; default 24. Only applied when neither since nor until is
+            given. 0 disables the default window.
 
     Errors:
         Returned as a structured {"error": {"code", "message"}} object.
-        Typical codes: missing_iserv_url, missing_iserv_username,
-        missing_iserv_password, invalid_iserv_url, authentication_error,
-        upstream_error.
+        Typical codes: invalid_timestamp (since/until malformed or missing
+        a timezone), invalid_timestamp_range (since >= until),
+        invalid_window_hours (window_hours not a number >= 0),
+        missing_iserv_url, missing_iserv_username, missing_iserv_password,
+        invalid_iserv_url, authentication_error, upstream_error.
     """
     try:
+        _validate_range(since, until)
+        window = _validate_window_hours(window_hours)
+        since_value = parse_iso8601(since, "since") if since else None
+        until_value = parse_iso8601(until, "until") if until else None
         with authenticated_session() as (session, auth, base_url):
-            return get_unread_messages(session, auth, base_url)
+            return get_unread_messages(
+                session,
+                auth,
+                base_url,
+                since_value,
+                until_value,
+                window_hours=window,
+            )
     except IservMcpError as error:
         return _error(error)
+    except ValueError as error:
+        return _error(IservMcpError(str(error), code="invalid_timestamp"))
 
 
 @mcp.tool(name="iserv_download_media")

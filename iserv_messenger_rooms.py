@@ -2,12 +2,65 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import json
 import re
 from urllib.parse import quote, urljoin, urlparse
 
 import requests
+
+
+# Default time window (in hours) applied by the messenger tools when the
+# caller passes neither an explicit "since" nor "until" parameter.
+# 0 (or a negative value) disables the default window.
+DEFAULT_MESSAGE_WINDOW_HOURS = 24.0
+
+
+def format_utc_timestamp(value: datetime) -> str:
+    """Format a datetime as ISO-8601 in UTC with a "Z" suffix.
+
+    Example: "2026-11-19T08:14:14Z". All timestamps in tool outputs use
+    this format.
+    """
+    return (
+        value.astimezone(timezone.utc)
+        .isoformat(timespec="seconds")
+        .replace("+00:00", "Z")
+    )
+
+
+def resolve_time_window(
+    since: datetime | None,
+    until: datetime | None,
+    window_hours: float = DEFAULT_MESSAGE_WINDOW_HOURS,
+    *,
+    now: datetime | None = None,
+) -> tuple[datetime | None, datetime | None]:
+    """Validate the time window and apply the default window if needed.
+
+    The default window (the last ``window_hours`` hours) is applied ONLY
+    when neither ``since`` nor ``until`` was given explicitly; any explicit
+    bound overrides the default completely and no additional default is
+    applied. ``window_hours <= 0`` disables the default window.
+    """
+    if isinstance(window_hours, bool) or not isinstance(
+        window_hours, (int, float)
+    ):
+        raise ValueError("'window_hours' muss eine Zahl sein.")
+    if window_hours < 0:
+        raise ValueError("'window_hours' darf nicht negativ sein.")
+    if since is not None and since.tzinfo is None:
+        raise ValueError("'since' muss eine Zeitzone enthalten.")
+    if until is not None and until.tzinfo is None:
+        raise ValueError("'until' muss eine Zeitzone enthalten.")
+    if since is not None and until is not None and since >= until:
+        raise ValueError("'since' muss vor 'until' liegen.")
+    if since is None and until is None and window_hours > 0:
+        reference = now or datetime.now(timezone.utc)
+        since = reference.astimezone(timezone.utc) - timedelta(
+            hours=window_hours
+        )
+    return since, until
 
 
 def parse_iso8601(value: str, field_name: str) -> datetime:
@@ -154,9 +207,9 @@ def latest_message_sent_at(room_data: dict) -> str | None:
     ]
     if not timestamps:
         return None
-    return datetime.fromtimestamp(
-        max(timestamps) / 1000, tz=timezone.utc
-    ).astimezone().isoformat(timespec="seconds")
+    return format_utc_timestamp(
+        datetime.fromtimestamp(max(timestamps) / 1000, tz=timezone.utc)
+    )
 
 
 def room_member_ids(room_data: dict, own_user_id: str) -> set[str]:
@@ -304,15 +357,30 @@ def find_room_by_id(
 
 def message_from_event(
     event: dict,
-    room: tuple[str, str],
     display_names: dict[str, str] | None = None,
+    *,
+    include_event_id: bool = False,
 ) -> dict | None:
+    """Build the slim per-message structure from a Matrix event.
+
+    A message contains only "sender", "body" and "sent_at" (ISO-8601 UTC
+    with "Z" suffix). "room_name"/"room_id" live exclusively on the room
+    object of the response, never per message. "event_id" is only included
+    when it is needed for reply_to referencing (``include_event_id=True``,
+    e.g. for a message that is referenced by another message's reply_to).
+    The "media" block is reduced to "mxc_url", "filename" and "mimetype"
+    (plus optional "size" and "download_url").
+    """
     if event.get("type") != "m.room.message":
         return None
     content = event.get("content", {})
+    if not isinstance(content, dict):
+        content = {}
     message_type = content.get("msgtype")
     relates_to = content.get("m.relates_to", {})
+    relates_to = relates_to if isinstance(relates_to, dict) else {}
     reply_to = relates_to.get("m.in_reply_to", {})
+    reply_to = reply_to if isinstance(reply_to, dict) else {}
     reply_event_id = reply_to.get("event_id")
     new_content = content.get("m.new_content", {})
     if not isinstance(new_content, dict):
@@ -327,26 +395,25 @@ def message_from_event(
         body = "[Unbekannter Nachrichtentyp]"
 
     timestamp = event.get("origin_server_ts")
-    sent_at = "unbekannte Zeit"
-    if timestamp:
-        sent_at = datetime.fromtimestamp(
-            timestamp / 1000, tz=timezone.utc
-        ).astimezone().isoformat(timespec="seconds")
+    sent_at = None
+    if isinstance(timestamp, int):
+        sent_at = format_utc_timestamp(
+            datetime.fromtimestamp(timestamp / 1000, tz=timezone.utc)
+        )
     sender = event.get("sender", "(unbekannter Absender)")
     message = {
-        "room_name": room[0],
-        "room_id": room[1],
         "sender": (display_names or {}).get(sender, sender),
         "body": body,
         "sent_at": sent_at,
-        "event_id": event.get("event_id", ""),
     }
+    if include_event_id:
+        message["event_id"] = event.get("event_id", "")
     media_url = content.get("url")
     if isinstance(media_url, str) and media_url.startswith("mxc://"):
         info = content.get("info")
         info = info if isinstance(info, dict) else {}
         filename = content.get("filename") or content.get("body")
-        media = {"mxc_url": media_url}
+        media: dict = {"mxc_url": media_url}
         if filename:
             media["filename"] = filename
         if info.get("mimetype"):
@@ -397,9 +464,36 @@ def resolve_replies(
         event = resolved.get(reply.get("event_id")) if reply else None
         if not event:
             continue
-        parsed = message_from_event(event, room, display_names)
+        parsed = message_from_event(
+            event, display_names, include_event_id=True
+        )
         if parsed:
             message["reply_to"] = parsed
+
+
+def _mark_referenced_event_ids(messages: list[tuple[str | None, dict]]) -> None:
+    """Add "event_id" only to messages referenced by another reply_to."""
+    referenced = {
+        message.get("reply_to", {}).get("event_id")
+        for _, message in messages
+        if isinstance(message.get("reply_to"), dict)
+    }
+    for event_id, message in messages:
+        if event_id and event_id in referenced:
+            message["event_id"] = event_id
+
+
+def _within_time_window(
+    timestamp: int,
+    since: datetime | None,
+    until: datetime | None,
+) -> bool:
+    sent_at = datetime.fromtimestamp(timestamp / 1000, tz=timezone.utc)
+    if since is not None and sent_at < since.astimezone(timezone.utc):
+        return False
+    if until is not None and sent_at >= until.astimezone(timezone.utc):
+        return False
+    return True
 
 
 def get_last_messages(
@@ -409,14 +503,20 @@ def get_last_messages(
     room: tuple[str, str],
     since: datetime | None = None,
     until: datetime | None = None,
+    window_hours: float = DEFAULT_MESSAGE_WINDOW_HOURS,
+    *,
+    now: datetime | None = None,
 ) -> list[dict]:
-    if since is not None and since.tzinfo is None:
-        raise ValueError("'since' muss eine Zeitzone enthalten.")
-    if until is not None and until.tzinfo is None:
-        raise ValueError("'until' muss eine Zeitzone enthalten.")
-    if since is not None and until is not None and since >= until:
-        raise ValueError("'since' muss vor 'until' liegen.")
-    messages: list[dict] = []
+    """Return the messages of one room, newest first, as slim dicts.
+
+    Unless the caller passes an explicit "since" or "until", the result is
+    restricted to the last "window_hours" hours (default: 24). When a lower
+    bound is active, backwards pagination stops as soon as events older than
+    the bound are reached, so large rooms no longer paginate back to the
+    beginning of the room.
+    """
+    since, until = resolve_time_window(since, until, window_hours, now=now)
+    messages: list[tuple[str | None, dict]] = []
     sender_ids: set[str] = set()
     pagination_token: str | None = None
     while True:
@@ -434,33 +534,54 @@ def get_last_messages(
             params=params,
         )
         events = data.get("chunk", [])
+        reached_lower_bound = False
         for event in events:
             timestamp = event.get("origin_server_ts")
             if not isinstance(timestamp, int):
                 continue
-            sent_at = datetime.fromtimestamp(timestamp / 1000, tz=timezone.utc)
-            if since is not None and sent_at < since.astimezone(timezone.utc):
+            if since is not None and not _within_time_window(
+                timestamp, since, None
+            ):
+                # dir=b returns newest first: once an event is older than
+                # the lower bound, all remaining events are older, too.
+                reached_lower_bound = True
                 continue
-            if until is not None and sent_at >= until.astimezone(timezone.utc):
+            if until is not None and not _within_time_window(
+                timestamp, None, until
+            ):
                 continue
-            if parsed := message_from_event(event, room):
-                messages.append(parsed)
+            if parsed := message_from_event(event):
+                messages.append((event.get("event_id"), parsed))
         sender_ids.update(
             event.get("sender")
             for event in events
             if event.get("type") == "m.room.message" and event.get("sender")
         )
+
         next_token = data.get("end")
-        if not events or not next_token or next_token == pagination_token:
+        if (
+            not events
+            or not next_token
+            or next_token == pagination_token
+            or reached_lower_bound
+        ):
             break
         pagination_token = next_token
+    _mark_referenced_event_ids(messages)
     display_names = resolve_display_names(session, matrix_base_url, sender_ids)
-    for message in messages:
+    for _, message in messages:
         message["sender"] = display_names.get(message["sender"], message["sender"])
-    resolve_replies(session, matrix_base_url, auth, messages, room)
+    resolve_replies(
+        session,
+        matrix_base_url,
+        auth,
+        [message for _, message in messages],
+        room,
+    )
+
     return sorted(
-        messages,
-        key=lambda message: message["sent_at"],
+        (message for _, message in messages),
+        key=lambda message: message["sent_at"] or "",
         reverse=True,
     )
 
@@ -469,7 +590,25 @@ def get_unread_messages(
     session: requests.Session,
     auth: dict[str, str],
     matrix_base_url: str,
+    since: datetime | None = None,
+    until: datetime | None = None,
+    window_hours: float = DEFAULT_MESSAGE_WINDOW_HOURS,
+    *,
+    now: datetime | None = None,
 ) -> list[dict]:
+    """Return unread messages grouped per room, newest first.
+
+    The result is a list of room objects:
+    {"room_id": ..., "room_name": ..., "messages": [...]}. "room_id" and
+    "room_name" appear only on the room level; each message contains only
+    "sender", "body" and "sent_at" (plus "event_id" when needed for
+    reply_to referencing, and optional "media" / "reply_to").
+
+    Unless the caller passes an explicit "since" or "until", only unread
+    messages of the last "window_hours" hours (default: 24) are returned.
+    Rooms without messages inside the window are omitted.
+    """
+    since, until = resolve_time_window(since, until, window_hours, now=now)
     data = matrix_get(
         session,
         matrix_base_url,
@@ -488,8 +627,7 @@ def get_unread_messages(
             ),
         },
     )
-    unread: list[dict] = []
-    sender_ids: set[str] = set()
+    rooms: list[dict] = []
     for room_id, room_data in data.get("rooms", {}).get("join", {}).items():
         count = room_data.get("unread_notifications", {}).get("notification_count", 0)
         if not count:
@@ -507,6 +645,7 @@ def get_unread_messages(
             ) or room_id
         room = (name, room_id)
         events = room_data.get("timeline", {}).get("events", [])
+
         marker = fully_read_event_id(room_data)
         if marker in {event.get("event_id") for event in events}:
             events = events[
@@ -522,43 +661,41 @@ def get_unread_messages(
                 event for event in events if event.get("type") == "m.room.message"
             ]
             events = message_events[-count:]
-        unread.extend(
-            parsed
-            for event in events
-            if (parsed := message_from_event(event, room)) is not None
+        messages: list[tuple[str | None, dict]] = []
+        sender_ids: set[str] = set()
+        for event in events:
+            timestamp = event.get("origin_server_ts")
+            if not isinstance(timestamp, int):
+                continue
+            if not _within_time_window(timestamp, since, until):
+                continue
+            if parsed := message_from_event(event):
+                messages.append((event.get("event_id"), parsed))
+            if event.get("type") == "m.room.message" and event.get("sender"):
+                sender_ids.add(event.get("sender"))
+        if not messages:
+            continue
+        _mark_referenced_event_ids(messages)
+        display_names = resolve_display_names(session, matrix_base_url, sender_ids)
+        for _, message in messages:
+            message["sender"] = display_names.get(
+                message["sender"], message["sender"]
+            )
+        room_messages = [message for _, message in messages]
+        resolve_replies(session, matrix_base_url, auth, room_messages, room)
+        rooms.append(
+            {
+                "room_id": room_id,
+                "room_name": name,
+                "messages": sorted(
+                    room_messages,
+                    key=lambda message: message["sent_at"] or "",
+                    reverse=True,
+                ),
+            }
         )
-        sender_ids.update(
-            event.get("sender")
-            for event in room_data.get("timeline", {}).get("events", [])
-            if event.get("type") == "m.room.message" and event.get("sender")
-        )
-    display_names = resolve_display_names(session, matrix_base_url, sender_ids)
-    for message in unread:
-        message["sender"] = display_names.get(message["sender"], message["sender"])
-    for room_id, room_messages in _messages_by_room(unread):
-        resolve_replies(
-            session,
-            matrix_base_url,
-            auth,
-            room_messages,
-            (room_messages[0]["room_name"], room_id),
-        )
-    return sorted(unread, key=lambda message: message["sent_at"], reverse=True)
-
-
-def _messages_by_room(messages: list[dict]) -> list[tuple[str, list[dict]]]:
-    grouped: dict[str, list[dict]] = {}
-    for message in messages:
-        grouped.setdefault(message["room_id"], []).append(message)
-    return list(grouped.items())
-
-
-def print_messages(messages: list[dict]) -> None:
-    if not messages:
-        print("Keine passenden Nachrichten gefunden.")
-        return
-    for message in messages:
-        print(
-            f"[{message['sent_at']}] {message['room_name']} | "
-            f"{message['sender']}: {message['body']}"
-        )
+    return sorted(
+        rooms,
+        key=lambda room: room["messages"][0]["sent_at"] or "",
+        reverse=True,
+    )

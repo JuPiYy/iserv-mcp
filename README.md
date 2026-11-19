@@ -123,20 +123,60 @@ http://127.0.0.1:8000/mcp
 |---|---|---|
 | `iserv_context` | keine | Lokale Zeit, Zeitzone und Status ungelesener Nachrichten |
 | `iserv_list_rooms` | keine | Auflistung der Räume und ihrer `room_id` |
-| `iserv_messages` | `room_ids`, optional `since`, `until` | Nachrichten eines oder mehrerer Räume; Liste mit `{room_id, messages, error?}` pro Raum |
-| `iserv_unread_messages` | keine | Ungelesene Nachrichten, ohne sie als gelesen zu markieren |
+| `iserv_messages` | `room_ids`, optional `since`, `until`, `window_hours` | Nachrichten eines oder mehrerer Räume (Default: letzte 24 Stunden); Liste mit `{room_id, room_name, messages, error?}` pro Raum |
+| `iserv_unread_messages` | optional `since`, `until`, `window_hours` | Ungelesene Nachrichten als Raum-Objekt-Liste (Default: letzte 24 Stunden), ohne sie als gelesen zu markieren |
 | `iserv_download_media` | `mxc` | Medienmetadaten ohne Weitergabe des Matrix-Tokens |
 
 Zeitfilter `since` und `until` müssen timezone-aware ISO-8601-Zeitstempel
-sein. Räume werden ausschließlich über ihre eindeutige `room_id` adressiert.
+sein (z. B. `2026-01-01T00:00:00+01:00` oder `2026-01-01T00:00:00Z`); intern
+wird nach UTC normalisiert. Räume werden ausschließlich über ihre
+eindeutige `room_id` adressiert.
+
+**Default-Zeitfenster:** Ohne Angabe von `since`/`until` liefern
+`iserv_messages` und `iserv_unread_messages` nur die Nachrichten der
+letzten 24 Stunden (konfigurierbar über `window_hours`, eine Zahl `>= 0`;
+`window_hours: 0` deaktiviert das Fenster und liefert die volle verfügbare
+Historie). Sobald `since` **oder** `until` explizit übergeben wird,
+überschreibt dieser Wert den Default vollständig — das Default-Fenster wird
+dann nicht zusätzlich angewendet.
+
+**Antwortstruktur:** Beide Messenger-Tools liefern eine Liste mit einem
+Raum-Objekt pro Raum. `room_id` und `room_name` stehen ausschließlich auf
+dieser Raum-Ebene, nicht pro Nachricht. Jede Nachricht enthält nur
+`sender`, `body` und `sent_at`; `event_id` wird nur mitgeliefert, wenn es
+für die `reply_to`-Referenzierung benötigt wird, und `media` /
+`reply_to` sind optional. Der `media`-Block ist auf `mxc_url`,
+`filename` und `mimetype` gekürzt (optional zusätzlich `size` und
+`download_url`). Alle Zeitstempel (`sent_at`, `last_message_sent_at`)
+sind einheitlich ISO-8601 in UTC mit `Z`-Suffix, z. B.
+`2026-11-19T08:14:14Z`.
+
+```json
+[
+  {
+    "room_id": "!abc:server",
+    "room_name": "Beispielraum",
+    "messages": [
+      {
+        "sender": "Max Mustermann",
+        "body": "Hallo zusammen",
+        "sent_at": "2026-11-19T08:14:14Z"
+      }
+    ]
+  }
+]
+```
 
 `iserv_messages` erwartet eine nicht-leere Liste von `room_ids`; genau ein
 Eintrag verhält sich wie die Abfrage nur dieses Raums. Die Antwort ist eine
-Liste mit einem Objekt pro Raum: `{room_id, messages, error?}`. Bei leerer
-oder ungültiger Liste wird ein strukturierter Fehler mit dem Code
+Liste mit einem Objekt pro Raum: `{room_id, room_name, messages, error?}`.
+Bei leerer oder ungültiger Liste wird ein strukturierter Fehler mit dem Code
 `invalid_room_ids` zurückgegeben. Schlägt die Abfrage eines einzelnen Raums
 fehl, enthält dessen Eintrag `messages: []` und einen `error` mit dem Code
-`invalid_room`, ohne die übrigen Räume zu beeinträchtigen.
+`invalid_room`, ohne die übrigen Räume zu beeinträchtigen. Ungültige
+`since`/`until`-Werte liefern `invalid_timestamp` bzw.
+`invalid_timestamp_range`, ein ungültiges `window_hours` den Code
+`invalid_window_hours`.
 
 ## Empfohlener Aufruf-Flow
 
@@ -147,8 +187,10 @@ Für einen konsumierenden MCP-Agenten empfiehlt sich folgender Ablauf:
    sich Schritt 3b lohnt).
 2. `iserv_list_rooms` – Raumliste mit den stabilen `room_id`-Werten abrufen.
 3. `iserv_messages` mit den `room_id`-Werten aus Schritt 2 (optional gefiltert
-   über `since`/`until`) **oder** `iserv_unread_messages` für ungelesene
-   Nachrichten.
+   über `since`/`until`; ohne Zeitparameter werden nur die letzten 24 Stunden
+   geliefert, konfigurierbar über `window_hours`) **oder**
+   `iserv_unread_messages` für ungelesene Nachrichten (gleiches
+   Default-Zeitfenster).
 
 `iserv_download_media` kann anschließend mit einer `mxc://`-URL aus dem
 `media`-Feld einer Nachricht aufgerufen werden.
