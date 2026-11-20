@@ -121,11 +121,11 @@ http://127.0.0.1:8000/mcp
 
 | Tool | Parameter | Beschreibung |
 |---|---|---|
-| `iserv_context` | keine | Lokale Zeit, Zeitzone und Status ungelesener Nachrichten |
-| `iserv_list_rooms` | keine | Auflistung der Räume und ihrer `room_id` |
-| `iserv_messages` | `room_ids`, optional `since`, `until`, `window_hours` | Nachrichten eines oder mehrerer Räume (Default: letzte 24 Stunden); Liste mit `{room_id, room_name, messages, error?}` pro Raum |
-| `iserv_unread_messages` | optional `since`, `until`, `window_hours` | Ungelesene Nachrichten als Raum-Objekt-Liste (Default: letzte 24 Stunden), ohne sie als gelesen zu markieren |
-| `iserv_download_media` | `mxc` | Metadaten **und** vollständiger Dateiinhalt (base64 als EmbeddedResource) ohne Weitergabe des Matrix-Tokens |
+| `context` | keine | Lokale Zeit, Zeitzone und Status ungelesener Nachrichten |
+| `list_rooms` | keine | Auflistung der Räume und ihrer `room_id` |
+| `messages` | `room_ids`, optional `since`, `until`, `window_hours` | Nachrichten eines oder mehrerer Räume (Default: letzte 24 Stunden); Liste mit `{room_id, room_name, messages, error?}` pro Raum |
+| `unread_messages` | optional `since`, `until`, `window_hours` | Ungelesene Nachrichten als Raum-Objekt-Liste (Default: letzte 24 Stunden), ohne sie als gelesen zu markieren |
+| `download_media` | `mxc` | Metadaten **und** vollständiger Dateiinhalt (base64 als EmbeddedResource) ohne Weitergabe des Matrix-Tokens |
 
 Zeitfilter `since` und `until` müssen timezone-aware ISO-8601-Zeitstempel
 sein (z. B. `2026-01-01T00:00:00+01:00` oder `2026-01-01T00:00:00Z`); intern
@@ -133,7 +133,7 @@ wird nach UTC normalisiert. Räume werden ausschließlich über ihre
 eindeutige `room_id` adressiert.
 
 **Default-Zeitfenster:** Ohne Angabe von `since`/`until` liefern
-`iserv_messages` und `iserv_unread_messages` nur die Nachrichten der
+`messages` und `unread_messages` nur die Nachrichten der
 letzten 24 Stunden (konfigurierbar über `window_hours`, eine Zahl `>= 0`;
 `window_hours: 0` deaktiviert das Fenster und liefert die volle verfügbare
 Historie). Sobald `since` **oder** `until` explizit übergeben wird,
@@ -167,7 +167,7 @@ sind einheitlich ISO-8601 in UTC mit `Z`-Suffix, z. B.
 ]
 ```
 
-`iserv_messages` erwartet eine nicht-leere Liste von `room_ids`; genau ein
+`messages` erwartet eine nicht-leere Liste von `room_ids`; genau ein
 Eintrag verhält sich wie die Abfrage nur dieses Raums. Die Antwort ist eine
 Liste mit einem Objekt pro Raum: `{room_id, room_name, messages, error?}`.
 Bei leerer oder ungültiger Liste wird ein strukturierter Fehler mit dem Code
@@ -182,17 +182,17 @@ fehl, enthält dessen Eintrag `messages: []` und einen `error` mit dem Code
 
 Für einen konsumierenden MCP-Agenten empfiehlt sich folgender Ablauf:
 
-1. `iserv_context` – **zuerst** aufrufen: lokale Zeit, Zeitzone und Status
+1. `context` – **zuerst** aufrufen: lokale Zeit, Zeitzone und Status
    ungelesener Nachrichten (Situational Awareness; `unread_count` zeigt, ob
    sich Schritt 3b lohnt).
-2. `iserv_list_rooms` – Raumliste mit den stabilen `room_id`-Werten abrufen.
-3. `iserv_messages` mit den `room_id`-Werten aus Schritt 2 (optional gefiltert
+2. `list_rooms` – Raumliste mit den stabilen `room_id`-Werten abrufen.
+3. `messages` mit den `room_id`-Werten aus Schritt 2 (optional gefiltert
    über `since`/`until`; ohne Zeitparameter werden nur die letzten 24 Stunden
    geliefert, konfigurierbar über `window_hours`) **oder**
-   `iserv_unread_messages` für ungelesene Nachrichten (gleiches
+   `unread_messages` für ungelesene Nachrichten (gleiches
    Default-Zeitfenster).
 
-`iserv_download_media` kann anschließend mit einer `mxc://`-URL aus dem
+`download_media` kann anschließend mit einer `mxc://`-URL aus dem
 `media`-Feld einer Nachricht aufgerufen werden. Es liefert neben den
 Metadaten (Text-Block mit `filename`, `mime_type`, `size`) immer auch den
 vollständigen Dateiinhalt als EmbeddedResource (base64-kodierter Blob,
@@ -207,11 +207,11 @@ lesenden Text.
 - Laufzeit-Fehlermeldungen (`error.message`) bleiben **deutsch**; der
   maschinenlesbare `error.code` ist sprachneutral. Fehler werden immer
   strukturiert als `{"error": {"code": ..., "message": ...}}` zurückgegeben
-  (`iserv_context` bettet den Fehler stattdessen in sein Ergebnis-Objekt ein).
+  (`context` bettet den Fehler stattdessen in sein Ergebnis-Objekt ein).
 
 ## Medien
 
-`iserv_download_media` lädt ein Medium serverseitig authentifiziert
+`download_media` lädt ein Medium serverseitig authentifiziert
 vollständig im Speicher (in-memory, ohne temporäre Dateien) und liefert
 **Metadaten und Inhalt**: Das Tool-Result enthält immer zwei
 Inhaltsblöcke — einen Text-Block mit den Metadaten (`mxc`, `filename`,
