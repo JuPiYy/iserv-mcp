@@ -69,15 +69,15 @@ def _event(
 def test_tool_schemas_are_read_only() -> None:
     tools = {tool.name: tool for tool in asyncio.run(iserv_mcp_server.mcp.list_tools())}
     assert set(tools) == {
-        "iserv_context",
-        "iserv_list_rooms",
-        "iserv_messages",
-        "iserv_unread_messages",
-        "iserv_download_media",
+        "context",
+        "list_rooms",
+        "messages",
+        "unread_messages",
+        "download_media",
     }
-    assert tools["iserv_messages"].inputSchema["required"] == ["room_ids"]
-    assert "window_hours" in tools["iserv_messages"].inputSchema["properties"]
-    assert "window_hours" in tools["iserv_unread_messages"].inputSchema["properties"]
+    assert tools["messages"].inputSchema["required"] == ["room_ids"]
+    assert "window_hours" in tools["messages"].inputSchema["properties"]
+    assert "window_hours" in tools["unread_messages"].inputSchema["properties"]
     assert not any(name.startswith(("send", "mark", "write", "delete")) for name in tools)
 
 
@@ -104,7 +104,7 @@ def test_situational_context_has_clock_and_unread_status(monkeypatch) -> None:
             ],
         ),
     )
-    payload = _call_tool_text("iserv_context", {})
+    payload = _call_tool_text("context", {})
     assert '"unread_available": true' in payload
     assert '"unread_count": 1' in payload
     assert '"current_date": "' in payload
@@ -114,13 +114,13 @@ def test_missing_credentials_are_reported_as_structured_errors(monkeypatch) -> N
     monkeypatch.delenv("ISERV_URL", raising=False)
     monkeypatch.delenv("ISERV_USERNAME", raising=False)
     monkeypatch.delenv("ISERV_PASSWORD", raising=False)
-    result = asyncio.run(iserv_mcp_server.mcp.call_tool("iserv_list_rooms", {}))
+    result = asyncio.run(iserv_mcp_server.mcp.call_tool("list_rooms", {}))
     assert "missing_iserv_url" in result[0].text
 
 
 def test_messages_rejects_empty_room_ids() -> None:
     result = asyncio.run(
-        iserv_mcp_server.mcp.call_tool("iserv_messages", {"room_ids": []})
+        iserv_mcp_server.mcp.call_tool("messages", {"room_ids": []})
     )
     assert "invalid_room_ids" in result[0].text
 
@@ -128,7 +128,7 @@ def test_messages_rejects_empty_room_ids() -> None:
 def test_messages_rejects_blank_room_ids() -> None:
     result = asyncio.run(
         iserv_mcp_server.mcp.call_tool(
-            "iserv_messages", {"room_ids": ["!ok:server", "   "]}
+            "messages", {"room_ids": ["!ok:server", "   "]}
         )
     )
     assert "invalid_room_ids" in result[0].text
@@ -137,7 +137,7 @@ def test_messages_rejects_blank_room_ids() -> None:
 def test_messages_rejects_invalid_timestamps() -> None:
     result = asyncio.run(
         iserv_mcp_server.mcp.call_tool(
-            "iserv_messages",
+            "messages",
             {"room_ids": ["!ok:server"], "since": "2026-01-01T00:00:00"},
         )
     )
@@ -145,7 +145,7 @@ def test_messages_rejects_invalid_timestamps() -> None:
 
     result = asyncio.run(
         iserv_mcp_server.mcp.call_tool(
-            "iserv_messages",
+            "messages",
             {"room_ids": ["!ok:server"], "since": "gar kein zeitstempel"},
         )
     )
@@ -153,7 +153,7 @@ def test_messages_rejects_invalid_timestamps() -> None:
 
     result = asyncio.run(
         iserv_mcp_server.mcp.call_tool(
-            "iserv_messages",
+            "messages",
             {
                 "room_ids": ["!ok:server"],
                 "since": "2026-01-02T00:00:00+00:00",
@@ -168,7 +168,7 @@ def test_messages_rejects_invalid_window_hours() -> None:
     assert (
         "invalid_window_hours"
         in _call_tool_text(
-            "iserv_messages", {"room_ids": ["!ok:server"], "window_hours": -5}
+            "messages", {"room_ids": ["!ok:server"], "window_hours": -5}
         )
     )
 
@@ -176,16 +176,16 @@ def test_messages_rejects_invalid_window_hours() -> None:
 def test_unread_messages_rejects_invalid_timestamps_and_window() -> None:
     assert (
         "invalid_timestamp"
-        in _call_tool_text("iserv_unread_messages", {"since": "garbage"})
+        in _call_tool_text("unread_messages", {"since": "garbage"})
     )
     assert (
         "invalid_timestamp"
-        in _call_tool_text("iserv_unread_messages", {"until": "2026-01-01T00:00:00"})
+        in _call_tool_text("unread_messages", {"until": "2026-01-01T00:00:00"})
     )
     assert (
         "invalid_timestamp_range"
         in _call_tool_text(
-            "iserv_unread_messages",
+            "unread_messages",
             {
                 "since": "2026-01-02T00:00:00Z",
                 "until": "2026-01-01T00:00:00Z",
@@ -194,7 +194,7 @@ def test_unread_messages_rejects_invalid_timestamps_and_window() -> None:
     )
     assert (
         "invalid_window_hours"
-        in _call_tool_text("iserv_unread_messages", {"window_hours": -1})
+        in _call_tool_text("unread_messages", {"window_hours": -1})
     )
 
 
@@ -211,7 +211,7 @@ def test_validate_window_hours_rejects_non_numbers() -> None:
 
 def test_messages_single_room_returns_one_per_room_entry(monkeypatch) -> None:
     _mock_messenger(monkeypatch)
-    payload = _call_tool_list("iserv_messages", {"room_ids": ["!raum:server"]})
+    payload = _call_tool_list("messages", {"room_ids": ["!raum:server"]})
     assert len(payload) == 1
     entry = payload[0]
     assert entry["room_id"] == "!raum:server"
@@ -227,7 +227,7 @@ def test_messages_single_room_returns_one_per_room_entry(monkeypatch) -> None:
 def test_messages_multiple_rooms_keep_per_room_errors(monkeypatch) -> None:
     _mock_messenger(monkeypatch, failing_room_ids={"!kaputt:server"})
     payload = _call_tool_list(
-        "iserv_messages",
+        "messages",
         {"room_ids": ["!a:server", "!kaputt:server", "!b:server"]},
     )
     assert [entry["room_id"] for entry in payload] == [
@@ -251,7 +251,7 @@ def test_messages_passes_parsed_time_window(monkeypatch) -> None:
 
     result = asyncio.run(
         iserv_mcp_server.mcp.call_tool(
-            "iserv_messages",
+            "messages",
             {
                 "room_ids": ["!raum:server"],
                 "since": "2026-01-01T00:00:00+01:00",
@@ -268,7 +268,7 @@ def test_messages_passes_parsed_time_window(monkeypatch) -> None:
 def test_messages_without_time_params_passes_default_window(monkeypatch) -> None:
     captured: dict[str, Any] = {}
     _mock_messenger(monkeypatch, captured=captured)
-    payload = _call_tool("iserv_messages", {"room_ids": ["!raum:server"]})
+    payload = _call_tool("messages", {"room_ids": ["!raum:server"]})
     assert "invalid" not in json.dumps(payload)
     # ohne explizite since/until: Default-Fenster (24h) wird im Backend angewendet
     assert captured["since"] is None
@@ -280,7 +280,7 @@ def test_messages_custom_window_hours_is_passed_through(monkeypatch) -> None:
     captured: dict[str, Any] = {}
     _mock_messenger(monkeypatch, captured=captured)
     _call_tool(
-        "iserv_messages", {"room_ids": ["!raum:server"], "window_hours": 2}
+        "messages", {"room_ids": ["!raum:server"], "window_hours": 2}
     )
     assert captured["window_hours"] == 2.0
 
@@ -322,14 +322,14 @@ def test_unread_messages_passes_window_and_returns_room_objects(
         iserv_mcp_server, "get_unread_messages", fake_get_unread_messages
     )
 
-    payload = _call_tool_list("iserv_unread_messages", {})
+    payload = _call_tool_list("unread_messages", {})
     assert captured == {"since": None, "until": None, "window_hours": 24.0}
     assert payload[0]["room_id"] == "!a:server"
     assert payload[0]["room_name"] == "Raum A"
     assert set(payload[0]["messages"][0]) == {"sender", "body", "sent_at"}
 
     payload = _call_tool_list(
-        "iserv_unread_messages",
+        "unread_messages",
         {"since": "2026-11-18T00:00:00Z", "window_hours": 6},
     )
     assert captured["since"] == datetime(2026, 11, 18, tzinfo=timezone.utc)
@@ -815,7 +815,7 @@ def _context_manager(
 
 
 # ---------------------------------------------------------------------------
-# iserv_download_media: Metadaten (Text-Block) + Dateiinhalt (EmbeddedResource)
+# download_media: Metadaten (Text-Block) + Dateiinhalt (EmbeddedResource)
 # ---------------------------------------------------------------------------
 
 # Dummy-Wert nur für Tests; kein echtes Token.
@@ -894,7 +894,7 @@ def _install_media_backend(
 
 def _call_download_media(mxc: str) -> list[Any]:
     return asyncio.run(
-        iserv_mcp_server.mcp.call_tool("iserv_download_media", {"mxc": mxc})
+        iserv_mcp_server.mcp.call_tool("download_media", {"mxc": mxc})
     )
 
 
@@ -1187,7 +1187,7 @@ def _free_port() -> int:
 
 def test_download_media_end_to_end_over_local_http(monkeypatch) -> None:
     """Startet den echten MCP-Server lokal (plain HTTP) mit simuliertem
-    iServ-Backend und prüft iserv_download_media über echtes MCP-over-HTTP."""
+    iServ-Backend und prüft download_media über echtes MCP-over-HTTP."""
     e2e_token = "e2e-bearer-token-for-local-test"
     port = _free_port()
 
@@ -1251,13 +1251,13 @@ def test_download_media_end_to_end_over_local_http(monkeypatch) -> None:
 
                 tools = await session.list_tools()
                 tool = next(
-                    t for t in tools.tools if t.name == "iserv_download_media"
+                    t for t in tools.tools if t.name == "download_media"
                 )
                 assert "metadata AND the full content" in (tool.description or "")
 
                 # gültige mxc-URI: Text-Block + EmbeddedResource, byte-identisch
                 result = await session.call_tool(
-                    "iserv_download_media", {"mxc": MEDIA_MXC.replace("AbCdEf", "ok")}
+                    "download_media", {"mxc": MEDIA_MXC.replace("AbCdEf", "ok")}
                 )
                 blocks = result.content
                 assert len(blocks) == 2
@@ -1283,7 +1283,7 @@ def test_download_media_end_to_end_over_local_http(monkeypatch) -> None:
 
                 # ungültige mxc-URI
                 result = await session.call_tool(
-                    "iserv_download_media", {"mxc": "https://evil.example/x"}
+                    "download_media", {"mxc": "https://evil.example/x"}
                 )
                 assert len(result.content) == 1
                 assert (
@@ -1294,7 +1294,7 @@ def test_download_media_end_to_end_over_local_http(monkeypatch) -> None:
                 # > 10 MiB (Content-Length und Stream): media_too_large, kein Blob
                 for media_id in ("big-header", "big-stream"):
                     result = await session.call_tool(
-                        "iserv_download_media", {"mxc": f"mxc://server/{media_id}"}
+                        "download_media", {"mxc": f"mxc://server/{media_id}"}
                     )
                     assert len(result.content) == 1
                     assert (
@@ -1305,7 +1305,7 @@ def test_download_media_end_to_end_over_local_http(monkeypatch) -> None:
 
                 # Upstream-Fehler
                 result = await session.call_tool(
-                    "iserv_download_media", {"mxc": "mxc://server/upstream"}
+                    "download_media", {"mxc": "mxc://server/upstream"}
                 )
                 assert len(result.content) == 1
                 assert (

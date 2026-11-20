@@ -117,26 +117,26 @@ Beispiel für einen MCP-Client:
 
 | Tool | Parameter | Funktion |
 |---|---|---|
-| `iserv_context` | keine | Lokale Zeit, Zeitzone und Status ungelesener Nachrichten |
-| `iserv_list_rooms` | keine | Räume mit eindeutiger `room_id` und `last_message_sent_at` (ISO-8601 UTC, `Z`) |
-| `iserv_messages` | `room_ids`, optional `since`/`until`/`window_hours` | Nachrichten eines oder mehrerer Räume (Default: letzte 24 Stunden); Liste mit `{room_id, room_name, messages, error?}` pro Raum |
-| `iserv_unread_messages` | optional `since`/`until`/`window_hours` | Ungelesene Nachrichten als Raum-Objekt-Liste (Default: letzte 24 Stunden), ohne sie als gelesen zu markieren |
-| `iserv_download_media` | `mxc` | Medienmetadaten **und** vollständiger Dateiinhalt (base64-EmbeddedResource), ohne Matrix-Token |
+| `context` | keine | Lokale Zeit, Zeitzone und Status ungelesener Nachrichten |
+| `list_rooms` | keine | Räume mit eindeutiger `room_id` und `last_message_sent_at` (ISO-8601 UTC, `Z`) |
+| `messages` | `room_ids`, optional `since`/`until`/`window_hours` | Nachrichten eines oder mehrerer Räume (Default: letzte 24 Stunden); Liste mit `{room_id, room_name, messages, error?}` pro Raum |
+| `unread_messages` | optional `since`/`until`/`window_hours` | Ungelesene Nachrichten als Raum-Objekt-Liste (Default: letzte 24 Stunden), ohne sie als gelesen zu markieren |
+| `download_media` | `mxc` | Medienmetadaten **und** vollständiger Dateiinhalt (base64-EmbeddedResource), ohne Matrix-Token |
 
 Raum-Namen sind keine stabilen Identifikatoren; Nachrichtenabfragen verwenden ausschließlich `room_id`.
 
 ### Empfohlener Aufruf-Flow
 
-1. `iserv_context` **zuerst** aufrufen (lokale Zeit, Zeitzone, Status
+1. `context` **zuerst** aufrufen (lokale Zeit, Zeitzone, Status
    ungelesener Nachrichten). Der Aufruf schlägt nicht hart fehl; bei einem
    iServ-Fehler enthält das Ergebnis zusätzlich `unread_available: null`,
    `unread_count: null` und ein eingebettetes `error`-Objekt.
-2. `iserv_list_rooms` aufrufen, um die stabilen `room_id`-Werte aller
+2. `list_rooms` aufrufen, um die stabilen `room_id`-Werte aller
    beigetretenen Räume zu erhalten.
-3. `iserv_messages` mit `room_ids` aus Schritt 2 aufrufen, optional gefiltert
+3. `messages` mit `room_ids` aus Schritt 2 aufrufen, optional gefiltert
    über `since` und `until` (timezone-aware ISO-8601, z. B.
    `2026-01-01T00:00:00+01:00`; `Z` als UTC-Suffix ist zulässig; intern wird
-   nach UTC normalisiert) **oder** `iserv_unread_messages` aufrufen, wenn nur
+   nach UTC normalisiert) **oder** `unread_messages` aufrufen, wenn nur
    ungelesene Nachrichten benötigt werden.
 
 **Default-Zeitfenster:** Ohne Angabe von `since`/`until` liefern beide Tools
@@ -147,13 +147,13 @@ Default vollständig — das Default-Fenster wird dann nicht zusätzlich
 angewendet; eine fehlende Grenze bleibt unbeschränkt. Untergrenze inklusiv,
 Obergrenze exklusiv.
 
-Optional kann anschließend `iserv_download_media` mit einer `mxc://`-URL aus
+Optional kann anschließend `download_media` mit einer `mxc://`-URL aus
 dem `media`-Feld einer Nachricht aufgerufen werden. Es liefert Metadaten
 **und** den vollständigen Dateiinhalt (siehe Abschnitt „Medien“).
 
 ### Beispiel-Flow: Nachrichten aus Räumen abrufen
 
-Die Antwort von `iserv_messages` ist eine Liste mit einem Eintrag pro
+Die Antwort von `messages` ist eine Liste mit einem Eintrag pro
 angefragtem Raum. Ein Aufruf mit genau einer `room_id` verhält sich wie die
 Abfrage nur dieses Raums. `room_id` und `room_name` stehen einmalig auf der
 Raum-Ebene; jede Nachricht enthält nur `sender`, `body` und `sent_at`
@@ -208,7 +208,7 @@ und `mimetype` gekürzt; `size` und `download_url` werden optional
 beibehalten. Alle Zeitstempel in den Tool-Ausgaben (`sent_at`,
 `last_message_sent_at`) sind einheitlich ISO-8601 in UTC mit `Z`-Suffix.
 
-`iserv_unread_messages` liefert dieselbe Raum-Objekt-Struktur
+`unread_messages` liefert dieselbe Raum-Objekt-Struktur
 (`[{room_id, room_name, messages}]`), allerdings nur für Räume mit
 ungelesenen Nachrichten innerhalb des Zeitfensters; innerhalb eines Raums
 sind die Nachrichten neueste zuerst sortiert.
@@ -223,7 +223,7 @@ Aktionen sind nicht implementiert.
 
 ## Medien
 
-`iserv_download_media` lädt das Medium serverseitig authentifiziert
+`download_media` lädt das Medium serverseitig authentifiziert
 vollständig im Speicher (in-memory, ohne temporäre Dateien, begrenzt auf
 10 MiB) und liefert **Metadaten und Inhalt**. Das Tool-Result enthält immer
 exakt zwei Inhaltsblöcke:
@@ -268,7 +268,7 @@ EmbeddedResource).
 ## Fehler, Datenschutz und Sprache
 
 Fehler werden als strukturierte Tool-Antwort mit `error.code` und
-`error.message` zurückgegeben (`iserv_context` bettet das `error`-Objekt
+`error.message` zurückgegeben (`context` bettet das `error`-Objekt
 stattdessen in sein Ergebnis ein). Mögliche Codes:
 
 | Code | Bedeutung | Typische Tools |
@@ -277,13 +277,13 @@ stattdessen in sein Ergebnis ein). Mögliche Codes:
 | `invalid_iserv_url` | `ISERV_URL` ist ungültig | alle |
 | `authentication_error` | Anmeldung an iServ fehlgeschlagen | alle |
 | `upstream_error` | iServ-Anfrage (Netzwerk/HTTP) fehlgeschlagen | alle |
-| `invalid_room_ids` | `room_ids` leer, keine Liste oder mit Leer-/Nicht-String-Einträgen | `iserv_messages` |
-| `invalid_timestamp` | `since`/`until` fehlerhaft oder ohne Zeitzone | `iserv_messages`, `iserv_unread_messages` |
-| `invalid_timestamp_range` | `since` liegt nicht vor `until` | `iserv_messages`, `iserv_unread_messages` |
-| `invalid_window_hours` | `window_hours` ist keine Zahl `>= 0` | `iserv_messages`, `iserv_unread_messages` |
-| `invalid_room` | pro Raum: unbekannte `room_id` (Eintrag mit `messages: []`) | `iserv_messages` |
-| `invalid_mxc` | `mxc` ist keine gültige `mxc://`-URL | `iserv_download_media` |
-| `media_too_large` | Medium größer als 10 MiB | `iserv_download_media` |
+| `invalid_room_ids` | `room_ids` leer, keine Liste oder mit Leer-/Nicht-String-Einträgen | `messages` |
+| `invalid_timestamp` | `since`/`until` fehlerhaft oder ohne Zeitzone | `messages`, `unread_messages` |
+| `invalid_timestamp_range` | `since` liegt nicht vor `until` | `messages`, `unread_messages` |
+| `invalid_window_hours` | `window_hours` ist keine Zahl `>= 0` | `messages`, `unread_messages` |
+| `invalid_room` | pro Raum: unbekannte `room_id` (Eintrag mit `messages: []`) | `messages` |
+| `invalid_mxc` | `mxc` ist keine gültige `mxc://`-URL | `download_media` |
+| `media_too_large` | Medium größer als 10 MiB | `download_media` |
 
 **Sprachentscheidung:** Tool-Beschreibungen (Docstrings), die
 `instructions` des MCP-Servers und die Modul-Dokumentation sind englisch,

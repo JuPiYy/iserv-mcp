@@ -292,15 +292,15 @@ mcp = FastMCP(
         "implemented; passwords, cookies and Matrix access tokens are never "
         "returned in tool results. "
         "Recommended call flow: "
-        "1) call iserv_context FIRST for the server's local date, time, "
+        "1) call context FIRST for the server's local date, time, "
         "timezone and the unread-message status (situational awareness); "
-        "2) call iserv_list_rooms to get the stable room_id values of all "
+        "2) call list_rooms to get the stable room_id values of all "
         "joined rooms; "
-        "3) call iserv_messages with those room_ids (optional since/until "
+        "3) call messages with those room_ids (optional since/until "
         "ISO-8601 time filters; without them only the last 24 hours are "
         "returned, configurable via window_hours) for room history, or "
-        "iserv_unread_messages for unread messages only. "
-        "Optionally call iserv_download_media with an mxc:// URL from a "
+        "unread_messages for unread messages only. "
+        "Optionally call download_media with an mxc:// URL from a "
         "message's media field to get the media metadata AND the full file "
         "content (server-side authenticated, in-memory only, max 10 MiB, "
         "returned as a text block with the metadata plus an embedded "
@@ -312,8 +312,8 @@ mcp = FastMCP(
 )
 
 
-@mcp.tool(name="iserv_context")
-def iserv_context() -> Any:
+@mcp.tool(name="context")
+def context() -> Any:
     """Return local clock context plus the unread-message status.
 
     Purpose:
@@ -359,8 +359,8 @@ def iserv_context() -> Any:
     return result
 
 
-@mcp.tool(name="iserv_list_rooms")
-def iserv_list_rooms() -> Any:
+@mcp.tool(name="list_rooms")
+def list_rooms() -> Any:
     """List all joined iServ Messenger rooms with their stable room_id values.
 
     Purpose:
@@ -370,8 +370,8 @@ def iserv_list_rooms() -> Any:
         rooms exclusively by their unique room_id.
 
     When to call:
-        Call AFTER iserv_context and BEFORE iserv_messages, in order to
-        resolve the room_id values that iserv_messages requires.
+        Call AFTER context and BEFORE messages, in order to
+        resolve the room_id values that messages requires.
 
     Parameters:
         None.
@@ -389,8 +389,8 @@ def iserv_list_rooms() -> Any:
         return _error(error)
 
 
-@mcp.tool(name="iserv_messages")
-def iserv_messages(
+@mcp.tool(name="messages")
+def messages(
     room_ids: list[str],
     since: str | None = None,
     until: str | None = None,
@@ -419,8 +419,8 @@ def iserv_messages(
         window_hours = 0 disables the default window (full history).
 
     When to call:
-        Call AFTER iserv_context and iserv_list_rooms, and pass the room_id
-        values returned by iserv_list_rooms. Use iserv_unread_messages instead
+        Call AFTER context and list_rooms, and pass the room_id
+        values returned by list_rooms. Use unread_messages instead
         if only unread messages are needed.
 
     Parameters:
@@ -504,8 +504,8 @@ def iserv_messages(
         return _error(IservMcpError(str(error), code="invalid_timestamp"))
 
 
-@mcp.tool(name="iserv_unread_messages")
-def iserv_unread_messages(
+@mcp.tool(name="unread_messages")
+def unread_messages(
     since: str | None = None,
     until: str | None = None,
     window_hours: float = DEFAULT_MESSAGE_WINDOW_HOURS,
@@ -532,9 +532,9 @@ def iserv_unread_messages(
         the default window.
 
     When to call:
-        Call AFTER iserv_context (its unread_count tells whether this call is
-        worthwhile). Use this instead of iserv_messages when only unread
-        messages are needed; use iserv_list_rooms + iserv_messages for full
+        Call AFTER context (its unread_count tells whether this call is
+        worthwhile). Use this instead of messages when only unread
+        messages are needed; use list_rooms + messages for full
         room history.
 
     Parameters:
@@ -578,8 +578,8 @@ def iserv_unread_messages(
         return _error(IservMcpError(str(error), code="invalid_timestamp"))
 
 
-@mcp.tool(name="iserv_download_media")
-def iserv_download_media(mxc: str) -> Any:
+@mcp.tool(name="download_media")
+def download_media(mxc: str) -> Any:
     """Return metadata AND the full content of a Matrix media file.
 
     Purpose:
@@ -602,7 +602,7 @@ def iserv_download_media(mxc: str) -> Any:
 
     When to call:
         Call with the mxc:// URL from a message's "media.mxc_url" field
-        (returned by iserv_messages / iserv_unread_messages) whenever the
+        (returned by messages / unread_messages) whenever the
         attached file itself is needed, not just its metadata.
 
     Parameters:
