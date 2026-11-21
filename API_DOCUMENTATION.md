@@ -122,6 +122,7 @@ Beispiel für einen MCP-Client:
 | `messages` | `room_ids`, optional `since`/`until`/`window_hours` | Nachrichten eines oder mehrerer Räume (Default: letzte 24 Stunden); Liste mit `{room_id, room_name, messages, error?}` pro Raum |
 | `unread_messages` | optional `since`/`until`/`window_hours` | Ungelesene Nachrichten als Raum-Objekt-Liste (Default: letzte 24 Stunden), ohne sie als gelesen zu markieren |
 | `download_media` | `mxc` | Medienmetadaten **und** vollständiger Dateiinhalt (base64-EmbeddedResource), ohne Matrix-Token |
+| `homework` | optional `status`, `search`, `tag`, `include_details`, `limit` | Hausaufgaben (Aufgabenmodul): Liste `{id, title, status, url, due_date, state, feedback, tags}`, nach `due_date` absteigend; mit `include_details=true` plus Detailfelder (`start_date`, `created_by`, `description`, `task_state`, `attachments`, `feedback_files`, `submission`) |
 
 Raum-Namen sind keine stabilen Identifikatoren; Nachrichtenabfragen verwenden ausschließlich `room_id`.
 
@@ -284,6 +285,24 @@ stattdessen in sein Ergebnis ein). Mögliche Codes:
 | `invalid_room` | pro Raum: unbekannte `room_id` (Eintrag mit `messages: []`) | `messages` |
 | `invalid_mxc` | `mxc` ist keine gültige `mxc://`-URL | `download_media` |
 | `media_too_large` | Medium größer als 10 MiB | `download_media` |
+| `invalid_status` | `status` ist nicht `current`/`past`/`all` | `homework` |
+| `invalid_search` | `search` ist kein nicht-leerer Text | `homework` |
+| `invalid_tag` | `tag` leer oder unbekannter Tag (nicht in der Tag-Auswahl der Listenseite) | `homework` |
+| `invalid_include_details` | `include_details` ist kein Boolean | `homework` |
+| `invalid_limit` | `limit` ist keine ganze Zahl >= 1 | `homework` |
+
+### homework (Aufgabenmodul)
+
+`homework` liest das iServ-Aufgabenmodul read-only über die Web-Session
+(Login-Handshake siehe `docs/iserv-web-api.md`, Abschnitt 2; Endpunkte und
+HTML-Struktur siehe Abschnitt 3 ebenda). Die Listenseiten
+(`/iserv/exercise`, `/iserv/exercise/past/exercise`) werden als HTML geparst
+(`table#crud-table`), Detailseiten (`/iserv/exercise/.../show/{id}`) liefern
+bei `include_details=true` die zusätzlichen Felder. Filter werden
+serverseitig über `filter[search]` und `filter[tag][]` (Tag-ID aus dem
+`select[name="filter[tag][]"]` der Listenseite) angewendet. Anhänge
+verweisen auf `/iserv/fs/(file|download)/exercise-dl/{fileId}/{name}`.
+Passwörter, Cookies und Tokens erscheinen niemals im Tool-Ergebnis.
 
 **Sprachentscheidung:** Tool-Beschreibungen (Docstrings), die
 `instructions` des MCP-Servers und die Modul-Dokumentation sind englisch,

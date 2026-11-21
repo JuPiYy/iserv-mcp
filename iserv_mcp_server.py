@@ -48,6 +48,11 @@ from iserv_messenger_rooms import (
     normalize_host,
     parse_iso8601,
 )
+from iserv_homework import (
+    DEFAULT_HOMEWORK_LIMIT,
+    STATUS_LABELS,
+    get_homework,
+)
 
 
 MAX_MEDIA_BYTES = 10 * 1024 * 1024
@@ -196,6 +201,51 @@ def authenticated_session() -> Iterator[tuple[requests.Session, dict[str, str], 
         session.close()
 
 
+@contextmanager
+def web_authenticated_session() -> Iterator[tuple[requests.Session, str]]:
+    """Web-only authenticated session (login, no Matrix token).
+
+    Used by tools that only need the iServ web session cookies
+    (IServSession/IServSAT/IServSATId), e.g. the exercise module, so they
+    keep working even when the Matrix messenger endpoint is unavailable.
+
+    Only errors of the setup (env, URL, login) are mapped here; a
+    ValueError raised by the caller inside the ``with`` block (e.g. an
+    unknown homework tag) propagates unchanged so the tool can map it to
+    its own error code.
+    """
+    try:
+        base_url = normalize_host(_required_environment("ISERV_URL"))
+    except ValueError as error:
+        raise IservMcpError(
+            "ISERV_URL ist ungültig.", code="invalid_iserv_url"
+        ) from error
+    username = _required_environment("ISERV_USERNAME")
+    password = _required_environment("ISERV_PASSWORD")
+    session = requests.Session()
+    session.headers.update({"User-Agent": "iServMcpServer/1.0"})
+    try:
+        login(session, base_url, username, password)
+    except RuntimeError as error:
+        session.close()
+        raise IservMcpError(
+            "Die iServ-Anmeldung ist fehlgeschlagen.", code="authentication_error"
+        ) from error
+    except requests.RequestException as error:
+        session.close()
+        raise IservMcpError(
+            "Die iServ-Anfrage ist fehlgeschlagen.", code="upstream_error"
+        ) from error
+    try:
+        yield session, base_url
+    except requests.RequestException as error:
+        raise IservMcpError(
+            "Die iServ-Anfrage ist fehlgeschlagen.", code="upstream_error"
+        ) from error
+    finally:
+        session.close()
+
+
 def _validate_range(since: str | None, until: str | None) -> None:
     try:
         since_value = parse_iso8601(since, "since") if since else None
@@ -305,6 +355,11 @@ mcp = FastMCP(
         "content (server-side authenticated, in-memory only, max 10 MiB, "
         "returned as a text block with the metadata plus an embedded "
         "resource with the base64-encoded content; no token returned). "
+        "Independently of the messenger, call homework to fetch the "
+        "iServ exercise module (Hausaufgaben): current and/or past "
+        "exercises with title, due date (ISO-8601 UTC), tags and feedback, "
+        "optionally with per-exercise details (description, attachments, "
+        "submission status) via include_details. "
         "Tool descriptions are in English; runtime error messages are in "
         "German and are always returned as a structured "
         '{"error": {"code": ..., "message": ...}} object.'
@@ -576,6 +631,119 @@ def unread_messages(
         return _error(error)
     except ValueError as error:
         return _error(IservMcpError(str(error), code="invalid_timestamp"))
+
+
+@mcp.tool(name="homework")
+def homework(
+    status: str = "all",
+    search: str | None = None,
+    tag: str | None = None,
+    include_details: bool = False,
+    limit: int = DEFAULT_HOMEWORK_LIMIT,
+) -> Any:
+    """Return iServ exercises (Hausaufgaben) from the exercise module.
+
+    Purpose:
+        Read-only access to the iServ "Aufgaben" module
+        (/iserv/exercise and /iserv/exercise/past/exercise), using the
+        web session established by the login handshake (see
+        docs/iserv-web-api.md). The result is a flat list of exercise
+        entries, sorted by due date, newest first:
+
+        {"id": 412, "title": "...", "status": "past"|"current",
+         "url": "/iserv/exercise/past/exercise/show/412",
+         "due_date": "2025-09-17T12:10:00Z", "state": "Vergangen",
+         "feedback": "1 Rückmeldung"|null, "tags": ["Englisch"]}
+
+        "due_date" is always ISO-8601 UTC with a "Z" suffix. With
+        include_details=true each entry additionally contains the merged
+        detail-page fields: "start_date" (ISO-8601 UTC when the page
+        provides it, otherwise the displayed local time), "created_by",
+        "description" (plain text), "task_state", "attachments"
+        (filename, file_id, size, open_url, download_url),
+        "feedback_files" (teacher feedback attachments) and "submission"
+        (submission status text).
+
+    When to call:
+        Call whenever the user asks for homework / exercises ("Welche
+        Hausaufgaben habe ich?"). Use status="current" for open
+        exercises only, "past" for past ones, "all" (default) for both.
+
+    Parameters:
+        status (optional): "current", "past" or "all" (default "all").
+        search (optional): free-text title filter, passed to the server
+            as filter[search].
+        tag (optional): tag name (e.g. "Englisch") to filter by; resolved
+            to the tag id via the list page's filter[tag][] select.
+            Unknown tag -> error code invalid_tag.
+        include_details (optional): when true, the detail page of every
+            returned exercise is fetched and merged into the entry
+            (default false).
+        limit (optional): maximum number of entries returned, integer
+            >= 1 (default 100).
+
+    Errors:
+        Returned as a structured {"error": {"code", "message"}} object.
+        Typical codes: invalid_status, invalid_search, invalid_tag,
+        invalid_include_details, invalid_limit, missing_iserv_url,
+        missing_iserv_username, missing_iserv_password, invalid_iserv_url,
+        authentication_error, upstream_error.
+    """
+    if not isinstance(status, str) or status not in STATUS_LABELS:
+        return _error(
+            IservMcpError(
+                "'status' muss 'current', 'past' oder 'all' sein.",
+                code="invalid_status",
+            )
+        )
+    if search is not None:
+        if not isinstance(search, str) or not search.strip():
+            return _error(
+                IservMcpError(
+                    "'search' muss ein nicht-leerer Text sein.",
+                    code="invalid_search",
+                )
+            )
+        search = search.strip()
+    if tag is not None:
+        if not isinstance(tag, str) or not tag.strip():
+            return _error(
+                IservMcpError(
+                    "'tag' muss ein nicht-leerer Text sein.",
+                    code="invalid_tag",
+                )
+            )
+        tag = tag.strip()
+    if not isinstance(include_details, bool):
+        return _error(
+            IservMcpError(
+                "'include_details' muss true oder false sein.",
+                code="invalid_include_details",
+            )
+        )
+    if isinstance(limit, bool) or not isinstance(limit, int) or limit < 1:
+        return _error(
+            IservMcpError(
+                "'limit' muss eine ganze Zahl größer oder gleich 1 sein.",
+                code="invalid_limit",
+            )
+        )
+    try:
+        with web_authenticated_session() as (session, base_url):
+            return get_homework(
+                session,
+                base_url,
+                status=status,
+                search=search,
+                tag=tag,
+                include_details=include_details,
+                limit=limit,
+            )
+    except IservMcpError as error:
+        return _error(error)
+    except ValueError as error:
+        # get_homework raises ValueError for an unknown tag filter
+        return _error(IservMcpError(str(error), code="invalid_tag"))
 
 
 @mcp.tool(name="download_media")

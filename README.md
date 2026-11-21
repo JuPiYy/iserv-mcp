@@ -126,6 +126,7 @@ http://127.0.0.1:8000/mcp
 | `messages` | `room_ids`, optional `since`, `until`, `window_hours` | Nachrichten eines oder mehrerer Räume (Default: letzte 24 Stunden); Liste mit `{room_id, room_name, messages, error?}` pro Raum |
 | `unread_messages` | optional `since`, `until`, `window_hours` | Ungelesene Nachrichten als Raum-Objekt-Liste (Default: letzte 24 Stunden), ohne sie als gelesen zu markieren |
 | `download_media` | `mxc` | Metadaten **und** vollständiger Dateiinhalt (base64 als EmbeddedResource) ohne Weitergabe des Matrix-Tokens |
+| `homework` | optional `status` (`current`/`past`/`all`, Default `all`), `search`, `tag`, `include_details`, `limit` | Hausaufgaben aus dem iServ-Aufgabenmodul (`/iserv/exercise`): Liste mit `id`, `title`, `status`, `url`, `due_date` (ISO-8601 UTC, `Z`), `state`, `feedback`, `tags`, sortiert nach Abgabetermin (neueste zuerst); mit `include_details=true` zusätzlich `start_date`, `created_by`, `description`, `task_state`, `attachments`, `feedback_files`, `submission`. Details siehe `docs/iserv-web-api.md` |
 
 Zeitfilter `since` und `until` müssen timezone-aware ISO-8601-Zeitstempel
 sein (z. B. `2026-01-01T00:00:00+01:00` oder `2026-01-01T00:00:00Z`); intern
