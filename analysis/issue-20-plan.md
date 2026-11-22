@@ -141,3 +141,37 @@ Pro Tool-Call (`context`, plus `unread_messages`/`messages` als Referenz):
 Vorher = Base 9b2529e (Snapshot), nachher = Branch. Lockale RTT (kein 150 ms
 Delay nötig; Request-Anzahl ist der harte Messwert, Wall-Zeit skaliert lokal
 proportional).
+
+## 8. Fehler-Loop / Root-Cause-Analysen (nach Umsetzung ergänzt)
+
+1. **Mock-Sync lieferte 302 statt JSON** — Root Cause: die Web-Session-Cookies
+   sind `Path=/iserv` und werden an `/_matrix/...` nicht gesendet; der Mock
+   prüfte nur Cookies. Korrektur: `/_matrix/*` wird im Mock über den
+   `Authorization: Bearer <token>`-Header authentifiziert (wie beim echten
+   Homeserver, der Matrix-Token statt Cookie nutzt).
+2. **`reply_to` wurde im Live-Check nicht aufgelöst** — Root Cause: der Client
+   sendet `quote(room_id, safe='')`/`quote(event_id, safe='')`, also
+   `/%21alpha%3Aserver/event/%24a3`; der Mock matchte die Roh-Pfadsegmente und
+   fand `$a3` nicht (404 → `resolve_replies` fängt RequestException und lässt
+   reply_to unverändert). Korrektur: Mock dekodiert Pfadsegmente mit `unquote`.
+3. **Live-Check-Prüfung `messages` schlug fehl** — Root Cause: bei genau einem
+   Raum wird das Listen-Ergebnis als ein Dict-Content-Block serialisiert, nicht
+   als Liste. Korrektur: Check akzeptiert beides.
+4. **Base-Lauf meldet 4 "FAIL"** — erwartet: das sind genau die neuen
+   Issue-20-Checks (leichtgewichtiger context), die der Base nicht erfüllt;
+   alle übrigen 25 Checks (Semantik unread_count=5, Fehlerfall, andere Tools)
+   sind im Base-Lauf grün.
+
+## 9. Ist-Messwerte (nach Umsetzung, Mock mit 4 Räumen, !alpha mit 400
+    gelesenen + 3 ungelesenen Nachrichten, !beta 2 ungelesen, !delta 2 ungelesen
+    aber 30 h alt, !gamma 0)
+
+| Call | Base 9b2529e | Branch |
+|---|---|---|
+| `context` Requests | 15 (8 Setup + 1 Sync + 4 Lookups + 1 Members + 1 Reply-Event) | **9** (8 Setup + 1 Sync) |
+| `context` Sync-Payload | 79.165 B (timeline.limit=1000) | **2.056 B** (timeline.limit=1) |
+| `context` unread_count | 5 | **5** (identisch) |
+| `context` Wall (lokal) | 0,074 s | 0,059 s |
+| `unread_messages` Requests | 15 | 15 (unverändert, volle Auflösung) |
+| Fehlerfall (iServ down) | Clock + nulls + error | Clock + nulls + error (unverändert) |
+
