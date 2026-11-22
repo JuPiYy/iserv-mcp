@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 import json
 import re
@@ -14,6 +15,10 @@ import requests
 # caller passes neither an explicit "since" nor "until" parameter.
 # 0 (or a negative value) disables the default window.
 DEFAULT_MESSAGE_WINDOW_HOURS = 24.0
+
+# Maximum number of parallel GETs used to fetch reply events that are not
+# already available locally (bounded thread pool).
+REPLY_FETCH_MAX_WORKERS = 8
 
 
 def format_utc_timestamp(value: datetime) -> str:
@@ -435,29 +440,62 @@ def resolve_replies(
     auth: dict[str, str],
     messages: list[dict],
     room: tuple[str, str],
+    known_events: dict[str, dict] | None = None,
 ) -> None:
+    """Resolve the ``reply_to`` references of the given messages in place.
+
+    Reply targets that are already available locally (``known_events``, e.g.
+    the events fetched while paginating the room or the sync timeline) are
+    resolved WITHOUT any upstream request. Only the remaining targets are
+    fetched — in parallel with a bounded thread pool — via
+    ``GET /_matrix/client/v3/rooms/{roomId}/event/{eventId}``. A failing
+    fetch of a single event is skipped and leaves that message's
+    ``reply_to`` unchanged (``{"event_id": ...}``).
+    """
     reply_ids = {
         message["reply_to"]["event_id"]
         for message in messages
         if message.get("reply_to", {}).get("event_id")
     }
+    if not reply_ids:
+        return
+    known_events = known_events or {}
     resolved: dict[str, dict] = {}
     sender_ids: set[str] = set()
-    for event_id in reply_ids:
-        try:
-            event = matrix_get(
-                session,
-                matrix_base_url,
-                auth,
-                f"/_matrix/client/v3/rooms/{quote(room[1], safe='')}/event/"
-                f"{quote(event_id, safe='')}",
-            )
-        except requests.RequestException:
-            continue
+
+    def _collect(event_id: str, event: dict) -> None:
+        resolved[event_id] = event
         sender = event.get("sender")
         if sender:
             sender_ids.add(sender)
-        resolved[event_id] = event
+
+    missing_ids: list[str] = []
+    for event_id in sorted(reply_ids):
+        event = known_events.get(event_id)
+        if event is not None:
+            _collect(event_id, event)
+        else:
+            missing_ids.append(event_id)
+
+    if missing_ids:
+        def _fetch(event_id: str) -> tuple[str, dict | None]:
+            try:
+                return event_id, matrix_get(
+                    session,
+                    matrix_base_url,
+                    auth,
+                    f"/_matrix/client/v3/rooms/{quote(room[1], safe='')}/event/"
+                    f"{quote(event_id, safe='')}",
+                )
+            except requests.RequestException:
+                return event_id, None
+
+        workers = min(REPLY_FETCH_MAX_WORKERS, len(missing_ids))
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            for event_id, event in pool.map(_fetch, missing_ids):
+                if event is not None:
+                    _collect(event_id, event)
+
     display_names = resolve_display_names(session, matrix_base_url, sender_ids)
     for message in messages:
         reply = message.get("reply_to")
@@ -518,6 +556,7 @@ def get_last_messages(
     since, until = resolve_time_window(since, until, window_hours, now=now)
     messages: list[tuple[str | None, dict]] = []
     sender_ids: set[str] = set()
+    events_by_id: dict[str, dict] = {}
     pagination_token: str | None = None
     while True:
         params: dict[str, object] = {
@@ -536,6 +575,11 @@ def get_last_messages(
         events = data.get("chunk", [])
         reached_lower_bound = False
         for event in events:
+            event_id = event.get("event_id")
+            if isinstance(event_id, str) and event_id:
+                # keep every fetched event so reply targets inside the
+                # fetched pages can be resolved without extra requests
+                events_by_id[event_id] = event
             timestamp = event.get("origin_server_ts")
             if not isinstance(timestamp, int):
                 continue
@@ -577,6 +621,7 @@ def get_last_messages(
         auth,
         [message for _, message in messages],
         room,
+        known_events=events_by_id,
     )
 
     return sorted(
@@ -645,6 +690,11 @@ def get_unread_messages(
             ) or room_id
         room = (name, room_id)
         events = room_data.get("timeline", {}).get("events", [])
+        known_events = {
+            event.get("event_id"): event
+            for event in events
+            if isinstance(event.get("event_id"), str) and event.get("event_id")
+        }
 
         marker = fully_read_event_id(room_data)
         if marker in {event.get("event_id") for event in events}:
@@ -682,7 +732,14 @@ def get_unread_messages(
                 message["sender"], message["sender"]
             )
         room_messages = [message for _, message in messages]
-        resolve_replies(session, matrix_base_url, auth, room_messages, room)
+        resolve_replies(
+            session,
+            matrix_base_url,
+            auth,
+            room_messages,
+            room,
+            known_events=known_events,
+        )
         rooms.append(
             {
                 "room_id": room_id,
