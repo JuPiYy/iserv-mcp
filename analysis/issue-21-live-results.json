@@ -1,0 +1,121 @@
+{
+  "rtt_s": 0.15,
+  "entries": 27,
+  "detail_requests_expected": 27,
+  "details_merged_expected": 26,
+  "missing_detail_id": 1022,
+  "inprocess": {
+    "base": {
+      "wall_s": 4.508,
+      "auth": 0,
+      "list": 2,
+      "detail": 27,
+      "total": 29,
+      "detail_span_s": 4.181,
+      "max_concurrent_details": 1,
+      "json_sha256": "e1b5acb6bb302b13064eabe6460cf77158084969595bd43081311762796548e1",
+      "n": 27
+    },
+    "branch": {
+      "wall_s": 1.008,
+      "auth": 0,
+      "list": 2,
+      "detail": 27,
+      "total": 29,
+      "detail_span_s": 0.682,
+      "max_concurrent_details": 8,
+      "json_sha256": "e1b5acb6bb302b13064eabe6460cf77158084969595bd43081311762796548e1",
+      "n": 27
+    },
+    "detail_speedup": 6.13
+  },
+  "mcp_runs": {
+    "branch": {
+      "A_details_all": {
+        "wall_s": 2.117,
+        "auth": 7,
+        "list": 2,
+        "detail": 27,
+        "total": 36,
+        "detail_span_s": 0.666,
+        "max_concurrent_details": 8
+      },
+      "B_no_details": {
+        "wall_s": 1.432,
+        "auth": 7,
+        "list": 2,
+        "detail": 0,
+        "total": 9,
+        "detail_span_s": 0.0,
+        "max_concurrent_details": 0
+      },
+      "C_past_details_limit5": {
+        "wall_s": 1.466,
+        "auth": 7,
+        "list": 1,
+        "detail": 5,
+        "total": 13,
+        "detail_span_s": 0.166,
+        "max_concurrent_details": 5
+      }
+    },
+    "base": {
+      "A_details_all": {
+        "wall_s": 5.628,
+        "auth": 7,
+        "list": 2,
+        "detail": 27,
+        "total": 36,
+        "detail_span_s": 4.197,
+        "max_concurrent_details": 1
+      },
+      "B_no_details": {
+        "wall_s": 1.443,
+        "auth": 7,
+        "list": 2,
+        "detail": 0,
+        "total": 9,
+        "detail_span_s": 0.0,
+        "max_concurrent_details": 0
+      },
+      "C_past_details_limit5": {
+        "wall_s": 2.056,
+        "auth": 7,
+        "list": 1,
+        "detail": 5,
+        "total": 13,
+        "detail_span_s": 0.775,
+        "max_concurrent_details": 1
+      }
+    }
+  },
+  "mcp_A_base_vs_branch": {
+    "base": {
+      "wall_s": 5.628,
+      "total": 36,
+      "auth": 7,
+      "list": 2,
+      "detail": 27,
+      "detail_span_s": 4.197,
+      "max_concurrent_details": 1
+    },
+    "branch": {
+      "wall_s": 2.117,
+      "total": 36,
+      "auth": 7,
+      "list": 2,
+      "detail": 27,
+      "detail_span_s": 0.666,
+      "max_concurrent_details": 8
+    },
+    "detail_speedup": 6.3,
+    "wall_speedup": 2.66,
+    "payload_identical": true
+  },
+  "phases_s": {
+    "analyse+plan": 0.0,
+    "implementierung": 0.32,
+    "mock-checks": 8.02,
+    "auswertung": 21.34
+  }
+}

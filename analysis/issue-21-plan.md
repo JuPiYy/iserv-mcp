@@ -180,4 +180,28 @@ worst case N × 30 s bei hängendem Server).
 
 Falls ein Test rot ist oder eine Mock-Abfrage unplausibel: Root-Cause in
 diesem Plan ergänzen (Abschnitt "Root-Cause-Analysen"), Korrektur planen,
-umpflanzen, erneut testen — bis alles grün und plausibel ist.
+umsetzen, erneut testen — bis alles grün und plausibel ist.
+
+### Root-Cause-Analysen (Fehler-Loops)
+
+**Loop 1 — erster Lauf von `analysis/issue-21-live-check.py`: 25/29 Checks bestanden, 4 FAIL.**
+
+- FAIL "detail request count == n_details (27 != 26)" (in-process und MCP-Szenario A):
+  *Root cause*: falsche Erwartung im Check, nicht im Code. Jedes Entry bekommt
+  einen Detail-GET — auch das Entry mit der 404-Detailseite (die Anfrage wird
+  gesendet, die Antwort ist 404, erst das Merge wird lokal übersprungen).
+  => 27 Detail-Requests, aber nur 26 gemergte Detail-Felder.
+  *Korrektur*: Check splitten in `n_detail_requests = total_entries` (27
+  Requests) und `n_merged = total_entries - 1` (26 gemergte Felder).
+- FAIL "base is sequential (max_concurrent == 1) -> 2" (in-process und MCP, Basis 9b2529e):
+  *Root cause*: Die Nebenläufigkeits-Heuristik im Live-Check nahm an, dass jede
+  Mock-Anfrage exakt `RTT` (0,15 s) belegt. `time.sleep(0.15)` kann auf Windows
+  aber bis zu ~10 % kürzer schlafen (Timer-Auflösung ~15,6 ms => ~0,140 s;
+  gemessen: min gap 0.140 s bei 27 sequentiellen Detail-GETs). Dadurch
+  „überlappten" zwei serielle Intervalle scheinbar um <10 ms => Peak 2.
+  *Korrektur*: Belegung im Sweep auf `0.9 * RTT` gesetzt (unter dem gemessenen
+  Minimum) + robustere serielle/parallele Kriterien über die Detail-Phase
+  (`detail_span`): base muss `>= 0.7 * n * RTT` sein (seriell), branch muss
+  `<= (ceil(n/8)+1) * RTT` sein (parallel). Damit ist die Aussage timing-basiert
+  und nicht von Sleep-Rundung abhängig.
+- Nach der Korrektur: alle Checks des Live-Checks grün (siehe Report).
