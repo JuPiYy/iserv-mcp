@@ -2065,6 +2065,81 @@ def test_homework_detail_404_is_skipped_per_entry(monkeypatch) -> None:
     assert all("description" not in e for e in payload)
 
 
+class _TrackingWebSession(_FakeWebSession):
+    """_FakeWebSession, das Detail-GETs künstlich verzögert und die maximale
+    gleichzeitige Anzahl laufender Detail-GETs protokolliert (Beweis, dass
+    die Detailseiten parallel geladen werden — issue #21)."""
+
+    def __init__(self, *, detail_delay: float = 0.08, fail_ids: set[int] | None = None) -> None:
+        super().__init__()
+        self.detail_delay = detail_delay
+        self.fail_ids = fail_ids or set()
+        self._lock = threading.Lock()
+        self._running = 0
+        self.max_concurrent_details = 0
+
+    def get(self, url: str, **kwargs: Any) -> _FakeWebResponse:
+        from urllib.parse import urlparse
+
+        path = urlparse(url).path
+        if "/show/" not in path:
+            return super().get(url, **kwargs)
+        with self._lock:
+            self._running += 1
+            self.max_concurrent_details = max(self.max_concurrent_details, self._running)
+        try:
+            time.sleep(self.detail_delay)  # simuliertes RTT pro Detail-GET
+            if any(path.endswith(f"/show/{ex_id}") for ex_id in self.fail_ids):
+                return _FakeWebResponse(
+                    "<html><body>not found</body></html>",
+                    error=requests.HTTPError("404 Not Found"),
+                )
+            ex_id = int(path.rsplit("/show/", 1)[1])
+            return _FakeWebResponse(detail_page_html(ex_id))
+        finally:
+            with self._lock:
+                self._running -= 1
+
+
+def test_homework_include_details_fetches_details_in_parallel(monkeypatch) -> None:
+    """include_details=true lädt die Detailseiten parallel (Thread-Pool) —
+    Reihenfolge und Merge-Logik bleiben wie sequentiell (issue #21)."""
+    session = _TrackingWebSession(detail_delay=0.08)
+    _install_homework_backend(monkeypatch, session)
+    started = time.perf_counter()
+    payload = _call_homework({"include_details": True})
+    elapsed = time.perf_counter() - started
+    # Reihenfolge unverändert (due_date absteigend)
+    assert [e["id"] for e in payload] == [9001, 101, 202, 303]
+    # alle Detail-Felder gemergt
+    assert all("description" in e for e in payload)
+    assert payload[1]["created_by"] == "Herr Muster"
+    assert payload[1]["attachments"][0]["filename"] == "unit4.pdf"
+    # Parallelität: mehrere gleichzeitige Detail-GETs, aber nie mehr als im Pool
+    assert session.max_concurrent_details > 1
+    assert session.max_concurrent_details <= iserv_homework.DETAIL_FETCH_MAX_WORKERS
+    # Wall-Zeit deutlich unter der sequentiellen Summe (4 x 80 ms = 320 ms)
+    assert elapsed < 3 * session.detail_delay, f"sequentiell? {elapsed:.3f}s"
+
+
+def test_homework_include_details_selective_404_skips_only_that_entry(monkeypatch) -> None:
+    """Ein einzelnes 404-Detail überspringt nur diesen Eintrag; alle anderen
+    behalten ihre gemergten Detail-Felder, die Reihenfolge bleibt stabil."""
+    session = _TrackingWebSession(fail_ids={202})
+    _install_homework_backend(monkeypatch, session)
+    payload = _call_homework({"include_details": True})
+    assert [e["id"] for e in payload] == [9001, 101, 202, 303]
+    by_id = {e["id"]: e for e in payload}
+    assert "description" in by_id[9001]
+    assert "description" in by_id[101]
+    assert "description" not in by_id[202]  # 404 -> nur dieser Eintrag ohne Details
+    assert "description" in by_id[303]
+    assert by_id[101]["feedback_files"][0]["filename"] == "loesungen.pdf"
+    # leere Detail-Felder (z. B. attachments=[]) überschreiben nichts
+    assert "attachments" not in by_id[303]
+    assert by_id[303]["tags"] == []
+
+
 def test_homework_result_never_contains_credentials(monkeypatch) -> None:
     session = _FakeWebSession()
     _install_homework_backend(monkeypatch, session)
