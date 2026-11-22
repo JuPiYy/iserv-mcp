@@ -24,12 +24,15 @@ third-party dependency.
 
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
 from html.parser import HTMLParser
 import re
+import threading
 from urllib.parse import urljoin, urlparse
 
 import requests
 
+import iserv_http
 from iserv_messenger_rooms import format_utc_timestamp, parse_iso8601
 
 
@@ -42,6 +45,10 @@ EXERCISE_LIST_PATHS = {
 STATUS_LABELS = ("current", "past", "all")
 
 DEFAULT_HOMEWORK_LIMIT = 100
+
+# Bounded thread-pool size used to fetch exercise detail pages in parallel
+# when include_details=True (performance issue #21).
+DETAIL_FETCH_MAX_WORKERS = 8
 
 _SHOW_HREF_RE = re.compile(r"/show/(\d+)(?:\?|$)")
 _FILE_HREF_RE = re.compile(r"/fs/(file|download)/exercise-dl/(\d+)/([^\"']+)")
@@ -439,16 +446,20 @@ def fetch_exercise_list(
     *,
     search: str | None = None,
     tag_id: str | None = None,
-    timeout: float = 30,
+    timeout: float | tuple[float, float] | None = None,
 ) -> tuple[list[dict], dict[str, str]]:
-    """Fetch one list page; returns (entries, tag_options)."""
+    """Fetch one list page; returns (entries, tag_options).
+
+    ``timeout=None`` uses the shared (connect, read) default from
+    ``iserv_http`` (with retry/backoff for transient failures).
+    """
     params: dict[str, str] = {}
     if search:
         params["filter[search]"] = search
     if tag_id:
         params["filter[tag][]"] = tag_id
-    response = session.get(
-        urljoin(base_url, list_path), params=params or None, timeout=timeout
+    response = iserv_http.get(
+        session, urljoin(base_url, list_path), params=params or None, timeout=timeout
     )
     response.raise_for_status()
     return parse_exercise_list(response.text)
@@ -459,12 +470,101 @@ def fetch_exercise_detail(
     base_url: str,
     detail_path: str,
     *,
-    timeout: float = 30,
+    timeout: float | tuple[float, float] | None = None,
 ) -> dict:
     """Fetch one detail page (path like /iserv/exercise/.../show/{id})."""
-    response = session.get(urljoin(base_url, detail_path), timeout=timeout)
+    response = iserv_http.get(
+        session, urljoin(base_url, detail_path), timeout=timeout
+    )
     response.raise_for_status()
     return parse_exercise_detail(response.text)
+
+
+def _merge_details_parallel(
+    session: requests.Session,
+    base_url: str,
+    entries: list[dict],
+    *,
+    max_workers: int = DETAIL_FETCH_MAX_WORKERS,
+) -> None:
+    """Fetch the detail page of every entry in parallel and merge it in place.
+
+    Replaces the former sequential per-entry loop (performance issue #21):
+    with N entries the detail GETs now run on a bounded thread pool, so the
+    wall time scales with ceil(N / max_workers) round trips instead of N
+    serial ones.
+
+    Behaviour is identical to the sequential version:
+
+    * results are merged by entry index, so the entry order is preserved;
+    * empty detail values (None, "", [], {}) never overwrite entry fields;
+    * a failing detail page (RequestException/KeyError) only skips that entry.
+
+    ``requests.Session`` is not thread-safe, so every pool thread uses its
+    own Session with a copy of the parent's headers and cookies (the web
+    login cookies). The per-thread sessions are closed after the run; the
+    parent session itself is never shared with the pool nor closed here.
+    """
+    local = threading.local()
+    created: list[requests.Session] = []
+    created_lock = threading.Lock()
+
+    def worker_session() -> requests.Session:
+        existing = getattr(local, "session", None)
+        if existing is not None:
+            return existing
+        try:
+            child = requests.Session()
+        except Exception:
+            # tests may replace requests.Session with a factory returning a
+            # shared fake session — fall back to sharing the parent then
+            child = session
+        try:
+            child.headers.update(getattr(session, "headers", None) or {})
+        except Exception:
+            pass
+        cookies = getattr(session, "cookies", None)
+        if cookies is not None:
+            try:
+                child.cookies.update(cookies)
+            except Exception:
+                pass
+        local.session = child
+        with created_lock:
+            created.append(child)
+        return child
+
+    def fetch(index: int, entry: dict) -> tuple[int, dict | None]:
+        try:
+            detail = fetch_exercise_detail(
+                worker_session(), base_url, entry["url"]
+            )
+        except (requests.RequestException, KeyError):
+            return index, None
+        return index, detail
+
+    workers = max(1, min(max_workers, len(entries)))
+    with ThreadPoolExecutor(
+        max_workers=workers, thread_name_prefix="homework-detail"
+    ) as pool:
+        # pool.map yields the results in input (index) order
+        results = list(pool.map(fetch, range(len(entries)), entries))
+
+    try:
+        for index, detail in results:
+            if detail is None:
+                continue
+            entry = entries[index]
+            for key, value in detail.items():
+                if value not in (None, "", [], {}):
+                    entry[key] = value
+    finally:
+        for child in created:
+            if child is not session:
+                try:
+                    child.close()
+                except Exception:
+                    pass
 
 
 def get_homework(
@@ -482,7 +582,9 @@ def get_homework(
     Each entry: {"id", "title", "status", "url", "due_date", "state",
     "feedback", "tags"} plus, when include_details=True, the merged detail
     fields "start_date", "created_by", "description", "task_state",
-    "attachments", "feedback_files" and "submission".
+    "attachments", "feedback_files" and "submission". The detail pages are
+    fetched in parallel (bounded thread pool, DETAIL_FETCH_MAX_WORKERS);
+    entry order and merge logic are unchanged.
 
     ``status`` is "current", "past" or "all". ``tag`` filters server-side by
     tag name (resolved to the tag id via the list page's filter select);
@@ -523,13 +625,6 @@ def get_homework(
     entries.sort(key=lambda entry: entry.get("due_date") or "", reverse=True)
     entries = entries[: max(1, limit)]
 
-    if include_details:
-        for entry in entries:
-            try:
-                detail = fetch_exercise_detail(session, base_url, entry["url"])
-            except (requests.RequestException, KeyError):
-                continue
-            for key, value in detail.items():
-                if value not in (None, "", [], {}):
-                    entry[key] = value
+    if include_details and entries:
+        _merge_details_parallel(session, base_url, entries)
     return entries

@@ -218,3 +218,10 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+analysis/_base/
+
+# issue-20 worktree: local measurement artifacts (not committed)
+analysis/_base_snapshot/
+analysis/_smoke_mock.py
+analysis/_mcp_server*.log
+analysis/issue-20-live-check-results.json

@@ -28,6 +28,12 @@ Diese Variablen sind erforderlich:
 | `ISERV_USERNAME` | Ja | iServ-Benutzername |
 | `ISERV_PASSWORD` | Ja | iServ-Passwort |
 
+Diese Variable ist optional:
+
+| Variable | Standard | Beschreibung |
+|---|---|---|
+| `ISERV_SESSION_CACHE_TTL` | `1800` | Sekunden, die Web-Session-Cookies und Matrix-Access-Token pro Prozess gecacht und über Tool-Calls hinweg wiederverwendet werden (eine `requests.Session` mit Connection-Pooling); bei HTTP 401 wird einmalig automatisch neu authentifiziert. `0` deaktiviert den Cache (frischer Login pro Tool-Call). |
+
 ### MCP-Server
 
 | Variable | Standard | Beschreibung |
@@ -49,6 +55,24 @@ Diese Variablen sind erforderlich:
 Wenn beide nicht gesetzt sind und TLS aktiviert ist, erzeugt der Server beim
 Start ein selbst signiertes Zertifikat und einen privaten Schlüssel in
 `MCP_TLS_DIR`.
+
+### Timeouts & Retry für iServ-Requests (optional)
+
+Alle Upstream-Requests laufen über eine gemeinsame HTTP-Schicht
+(`iserv_http.py`) mit getrennten Connect-/Read-Timeouts, Retry mit
+exponentiellem Backoff bei transienten Fehlern (5xx, ConnectionError,
+Timeout — nie bei 4xx), einer harten Maximalzeit pro Request und einem
+begrenzten Thread-Pool für unabhängige Requests:
+
+| Variable | Standard | Beschreibung |
+|---|---|---|
+| `ISERV_CONNECT_TIMEOUT` | `5` | Connect-Timeout in Sekunden |
+| `ISERV_READ_TIMEOUT` | `15` | Read-Timeout in Sekunden |
+| `ISERV_RETRY_ATTEMPTS` | `3` | Versuche pro Request (1 + 2 Retries) |
+| `ISERV_RETRY_BACKOFF_BASE` | `0.5` | Backoff-Basis in Sekunden (0.5, 1.0, ...) |
+| `ISERV_MAX_REQUEST_SECONDS` | `30` | harte Deadline pro Request; ein hängender Upstream-Request endet danach mit `upstream_error` |
+| `ISERV_MAX_WORKERS` | `4` | maximale parallele Upstream-Requests |
+| `ISERV_MEDIA_READ_TIMEOUT` | `30` | Read-Timeout für Media-Downloads |
 
 ## Start unter Windows
 

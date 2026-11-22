@@ -1,0 +1,60 @@
+{
+  "calls": {
+    "context": {
+      "wall_s": 1.8639,
+      "requests": {
+        "login_handshake": 7,
+        "messenger_authenticate": 1,
+        "sync": 1,
+        "displayname_lookup": 2,
+        "reply_event_gets": 1,
+        "TOTAL": 12
+      }
+    },
+    "messages_window0": {
+      "wall_s": 18.293,
+      "requests": {
+        "login_handshake": 7,
+        "messenger_authenticate": 1,
+        "sync": 1,
+        "displayname_lookup": 3,
+        "messages_pages": 6,
+        "reply_event_gets": 101,
+        "TOTAL": 119
+      },
+      "reply_event_gets": 101
+    },
+    "unread_messages": {
+      "wall_s": 1.8766,
+      "requests": {
+        "login_handshake": 7,
+        "messenger_authenticate": 1,
+        "sync": 1,
+        "displayname_lookup": 2,
+        "reply_event_gets": 1,
+        "TOTAL": 12
+      },
+      "reply_event_gets": 1
+    }
+  },
+  "total_client_wall_s": 26.635,
+  "config": {
+    "server_dir": "C:\\Users\\Josef.JOSEF\\Code\\iserv-mcp\\.sessions\\issue-18\\analysis\\_base_9b2529e",
+    "base_commit": "9b2529e",
+    "latency_ms": 150.0,
+    "num_messages": 500,
+    "num_replies": 100,
+    "mock_port": 61839,
+    "mcp_port": 61840
+  },
+  "mock_request_log_total": 169,
+  "mock_request_log_breakdown": {
+    "login_handshake": 28,
+    "messenger_authenticate": 4,
+    "sync": 4,
+    "displayname_lookup": 10,
+    "reply_event_gets": 116,
+    "messages_pages": 7,
+    "TOTAL": 169
+  }
+}

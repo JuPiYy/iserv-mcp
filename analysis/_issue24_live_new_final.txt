@@ -1,0 +1,27 @@
+[new] code-dir=C:\Users\Josef.JOSEF\Code\iserv-mcp\.sessions\issue-24
+[new] mock iServ: http://127.0.0.1:52188/iserv/ (mockuser/mockpass)
+[new] MCP server: http://127.0.0.1:52189/mcp
+  [PASS] tools/list contains all six tools
+  [PASS] context: clock fields + unread_count present
+  [PASS] context wall time
+  [PASS] list_rooms: 6 rooms, named room + resolved DM names
+  [PASS] list_rooms wall time
+  [PASS] messages: one entry per room, plausible content
+  [PASS] messages wall time
+  [PASS] unread_messages: 3 rooms with unread, newest first
+  [PASS] unread_messages wall time
+  [PASS] homework: 4 entries [9001, 101, 202, 303]
+  [PASS] homework include_details: detail fields merged
+  [PASS] homework+details wall time
+  [PASS] download_media: metadata + blob, no token leak
+  [PASS] flaky 500: retried -> list_rooms succeeds, sync hit 3x
+  [PASS] 401: upstream_error, exactly 1 sync request (no retry on 4xx)
+  [PASS] hang: upstream_error within defined max (~31.5s), attempts bounded
+  [PASS] hang on /iserv/exercise: upstream_error within defined max, attempts bounded
+  [PASS] unknown tag -> invalid_tag (unchanged)
+  [PASS] unknown room -> per-room invalid_room entry (unchanged)
+  [PASS] invalid mxc -> invalid_mxc (unchanged)
+  [PASS] wrong bearer token -> 401 (unchanged)
+
+== new: 21/21 checks passed ==
+results written to C:\Users\Josef.JOSEF\Code\iserv-mcp\.sessions\issue-24\analysis\issue-24-live-results-new.json
