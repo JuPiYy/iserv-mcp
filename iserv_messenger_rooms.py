@@ -15,6 +15,13 @@ import requests
 # 0 (or a negative value) disables the default window.
 DEFAULT_MESSAGE_WINDOW_HOURS = 24.0
 
+# Timeline limit for the lightweight unread-count sync used by the
+# ``context`` tool (see ``get_unread_count``): one event per room is enough
+# to apply the lower time bound of the window, while the unread number
+# itself comes from ``unread_notifications``. This keeps the sync payload
+# small instead of pulling up to 1000 timeline events per room.
+UNREAD_COUNT_TIMELINE_LIMIT = 1
+
 
 def format_utc_timestamp(value: datetime) -> str:
     """Format a datetime as ISO-8601 in UTC with a "Z" suffix.
@@ -699,3 +706,78 @@ def get_unread_messages(
         key=lambda room: room["messages"][0]["sent_at"] or "",
         reverse=True,
     )
+
+
+def get_unread_count(
+    session: requests.Session,
+    auth: dict[str, str],
+    matrix_base_url: str,
+    since: datetime | None = None,
+    until: datetime | None = None,
+    window_hours: float = DEFAULT_MESSAGE_WINDOW_HOURS,
+    *,
+    now: datetime | None = None,
+) -> int:
+    """Return only the NUMBER of unread messages across all joined rooms.
+
+    Lightweight variant of :func:`get_unread_messages`, used by the
+    ``context`` tool which needs nothing but the unread count: it performs
+    a single ``/_matrix/client/v3/sync`` with a minimal filter
+    (``timeline.limit = UNREAD_COUNT_TIMELINE_LIMIT``, lazy-loaded state)
+    and evaluates only ``unread_notifications.notification_count`` per
+    room — no member fetches, no display-name lookups, no reply
+    resolution, no per-message parsing.
+
+    Semantics: sum of the unread messages inside the time window. The
+    default window (last ``window_hours`` hours, 24 by default) is applied
+    as in :func:`get_unread_messages`; a room whose newest timeline event
+    lies before the lower bound ``since`` cannot contain unread messages
+    inside the window and contributes 0. Unread messages are always the
+    newest messages of a room, so rooms with recent activity contribute
+    their full ``notification_count``.
+
+    Read-only: nothing is marked as read.
+    """
+    since, until = resolve_time_window(since, until, window_hours, now=now)
+    data = matrix_get(
+        session,
+        matrix_base_url,
+        auth,
+        "/_matrix/client/v3/sync",
+        params={
+            "timeout": "0",
+            "filter": json.dumps(
+                {
+                    "room": {
+                        "timeline": {"limit": UNREAD_COUNT_TIMELINE_LIMIT},
+                        "state": {"lazy_load_members": True},
+                    }
+                },
+                separators=(",", ":"),
+            ),
+        },
+    )
+    total = 0
+    for room_data in data.get("rooms", {}).get("join", {}).values():
+        count = room_data.get("unread_notifications", {}).get(
+            "notification_count", 0
+        )
+        if not isinstance(count, int) or isinstance(count, bool) or count <= 0:
+            continue
+        if since is not None:
+            newest_ts = max(
+                (
+                    event.get("origin_server_ts")
+                    for event in room_data.get("timeline", {}).get("events", [])
+                    if isinstance(event.get("origin_server_ts"), int)
+                ),
+                default=None,
+            )
+            if newest_ts is None:
+                # no timeline events at all -> nothing inside the window
+                continue
+            newest = datetime.fromtimestamp(newest_ts / 1000, tz=timezone.utc)
+            if newest < since.astimezone(timezone.utc):
+                continue
+        total += count
+    return total

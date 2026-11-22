@@ -22,9 +22,11 @@ the server binds to 127.0.0.1.
 from __future__ import annotations
 
 import html
+import json
 import re
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, quote, urlparse
 
 HOST = "127.0.0.1"
 
@@ -352,6 +354,152 @@ def auth_page_html(redirect_uri: str) -> str:
 <title>IServ</title></head><body><p>Weiterleitung … <a href="{html.escape(url, quote=True)}">klicken Sie hier</a></p></body></html>"""
 
 
+# Synthetic Matrix messenger data ------------------------------------------
+#
+# All timestamps are generated relative to "now" at request time so the
+# default 24 h window of the messenger tools behaves realistically:
+#   !alpha:server  named "Klasse 8a", notification_count=3, fully_read marker
+#                  set, 3 unread messages inside the window (one is a reply)
+#   !beta:server   unnamed (no m.room.name, lazy state -> member fetch needed
+#                  in the FULL resolution), notification_count=2, both unread
+#                  inside the window
+#   !gamma:server  named, notification_count=0
+#   !delta:server  named, notification_count=2 but newest message 30 h old
+#                  -> contributes 0 to the windowed unread count
+
+MOCK_USER_ID = "@mockuser:server"
+MOCK_ACCESS_TOKEN = "mock-matrix-access-token"
+
+DISPLAY_NAMES = {
+    "@mockuser:server": "Mock User",
+    "@anna:server": "Anna Beispiel",
+    "@ben:server": "Ben Muster",
+}
+
+
+def _msg_event(event_id: str, minutes_ago: float, sender: str, body: str,
+               content_extra: dict | None = None) -> dict:
+    content = {"msgtype": "m.text", "body": body}
+    if content_extra:
+        content.update(content_extra)
+    return {
+        "type": "m.room.message",
+        "event_id": event_id,
+        "sender": sender,
+        "origin_server_ts": int((time.time() - minutes_ago * 60) * 1000),
+        "content": content,
+    }
+
+
+def _matrix_rooms() -> dict:
+    # alpha carries 400 old READ filler messages so that a full sync
+    # (timeline.limit=1000) has a measurably larger payload than the
+    # lightweight sync (timeline.limit=1) used by the `context` tool
+    alpha_fillers = [
+        _msg_event(
+            f"$f{i}",
+            31 * 60 + i,  # 31..~37.7 h ago -> all read and outside the 24 h window
+            "@anna:server" if i % 2 else "@ben:server",
+            f"alte gelesene Fueller-Nachricht {i}",
+        )
+        for i in range(400)
+    ]
+    alpha_events = [
+        *alpha_fillers,
+        _msg_event("$a1", 30 * 60, "@anna:server", "alte gelesene nachricht 1"),
+        _msg_event("$a2", 25 * 60, "@ben:server", "alte gelesene nachricht 2"),
+        _msg_event("$a3", 120, "@anna:server", "ungelesen eins"),
+        _msg_event(
+            "$a4", 60, "@ben:server",
+            "> <@anna:server> ungelesen eins\n\nAntwort auf ungelesen eins",
+            {"m.relates_to": {"m.in_reply_to": {"event_id": "$a3"}}},
+        ),
+        _msg_event("$a5", 30, "@anna:server", "ungelesen zwei"),
+    ]
+    beta_events = [
+        _msg_event("$b1", 180, "@ben:server", "beta ungelesen 1"),
+        _msg_event("$b2", 60, "@anna:server", "beta ungelesen 2"),
+    ]
+    delta_events = [
+        _msg_event("$d1", 31 * 60, "@anna:server", "delta alt 1"),
+        _msg_event("$d2", 30 * 60, "@ben:server", "delta alt 2"),
+    ]
+    return {
+        "!alpha:server": {
+            "unread_notifications": {"notification_count": 3, "highlight_count": 0},
+            "state": {"events": [
+                {"type": "m.room.name", "state_key": "", "content": {"name": "Klasse 8a"}},
+                {"type": "m.room.member", "state_key": "@anna:server",
+                 "content": {"membership": "join"}},
+                {"type": "m.room.member", "state_key": "@ben:server",
+                 "content": {"membership": "join"}},
+            ]},
+            "timeline": {"events": alpha_events, "limited": False, "prev_batch": "t0"},
+            "account_data": {"events": [
+                {"type": "m.fully_read", "content": {"event_id": "$a2"}},
+            ]},
+        },
+        "!beta:server": {
+            # unnamed + lazy-loaded state: no m.room.name and no member events,
+            # so the full resolution must fetch /members + lookup
+            "unread_notifications": {"notification_count": 2, "highlight_count": 0},
+            "state": {"events": []},
+            "timeline": {"events": beta_events, "limited": False, "prev_batch": "t0"},
+            "account_data": {"events": []},
+        },
+        "!gamma:server": {
+            "unread_notifications": {"notification_count": 0, "highlight_count": 0},
+            "state": {"events": [
+                {"type": "m.room.name", "state_key": "", "content": {"name": "Gamma"}},
+            ]},
+            "timeline": {"events": [_msg_event("$g1", 10, "@ben:server", "gamma gelesen")],
+                         "limited": False, "prev_batch": "t0"},
+            "account_data": {"events": []},
+        },
+        "!delta:server": {
+            "unread_notifications": {"notification_count": 2, "highlight_count": 0},
+            "state": {"events": [
+                {"type": "m.room.name", "state_key": "", "content": {"name": "Delta"}},
+            ]},
+            "timeline": {"events": delta_events, "limited": False, "prev_batch": "t0"},
+            "account_data": {"events": []},
+        },
+    }
+
+
+def _all_events() -> dict:
+    events: dict[str, dict] = {}
+    for room in _matrix_rooms().values():
+        for event in room["timeline"]["events"]:
+            events[event["event_id"]] = event
+    return events
+
+
+def _sync_response(query: dict) -> dict:
+    """Build a /_matrix/client/v3/sync response, honouring filter timeline.limit."""
+    limit = 1000
+    raw_filter = (query.get("filter") or [""])[0]
+    if raw_filter:
+        try:
+            parsed = json.loads(raw_filter)
+            value = parsed.get("room", {}).get("timeline", {}).get("limit")
+            if isinstance(value, int) and value >= 0:
+                limit = value
+        except (ValueError, TypeError):
+            pass
+    rooms = _matrix_rooms()
+    for room_data in rooms.values():
+        events = room_data["timeline"]["events"]
+        # timeline events are chronological (oldest first); a limit keeps the
+        # NEWEST `limit` events, exactly like a real homeserver
+        room_data["timeline"]["events"] = events[-limit:] if limit else []
+    return {
+        "next_batch": "mock-sync-token",
+        "rooms": {"join": rooms},
+        "account_data": {"events": []},
+    }
+
+
 # Mock server -------------------------------------------------------------
 
 
@@ -376,8 +524,29 @@ class MockIservHandler(BaseHTTPRequestHandler):
     def log_message(self, *args):  # keep test output quiet
         pass
 
+    def _log_request(self, body_bytes: int = 0) -> None:
+        """Append one entry per incoming request to server.request_log."""
+        log = getattr(self.server, "request_log", None)
+        if log is None:
+            return
+        parsed = urlparse(self.path)
+        entry = {
+            "method": self.command,
+            "path": parsed.path,
+            "query": parsed.query,
+            "request_bytes": body_bytes,
+            "status": 0,
+            "response_bytes": 0,
+        }
+        log.append(entry)
+        self._current_log_entry = entry
+
     def _send(self, status: int, body: bytes, content_type: str = "text/html; charset=utf-8",
               headers: list[tuple[str, str]] | None = None) -> None:
+        entry = getattr(self, "_current_log_entry", None)
+        if entry is not None:
+            entry["status"] = status
+            entry["response_bytes"] = len(body)
         self.send_response(status)
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(body)))
@@ -399,6 +568,14 @@ class MockIservHandler(BaseHTTPRequestHandler):
         return any(cookies.get(n) for n in ("IServSession", "IServSAT", "IServSATId"))
 
     def _require_auth(self) -> bool:
+        # Matrix client API is authorized by the Bearer access token (the web
+        # session cookies are scoped to Path=/iserv and not sent here)
+        if urlparse(self.path).path.startswith("/_matrix/"):
+            if self.headers.get("Authorization", "") == f"Bearer {MOCK_ACCESS_TOKEN}":
+                return True
+            self._send(401, b'{"errcode":"M_UNKNOWN_TOKEN","error":"bad token"}',
+                       "application/json")
+            return False
         if self._authenticated():
             return True
         self._redirect("/iserv/auth/login")
@@ -406,6 +583,7 @@ class MockIservHandler(BaseHTTPRequestHandler):
 
     # -- routing ----------------------------------------------------------
     def do_GET(self) -> None:  # noqa: N802
+        self._log_request()
         parsed = urlparse(self.path)
         path = parsed.path
         query = parse_qs(parsed.query)
@@ -448,6 +626,52 @@ class MockIservHandler(BaseHTTPRequestHandler):
             return
 
         if not self._require_auth():
+            return
+
+        # -- Matrix client API (messenger) --------------------------------
+        if path == "/_matrix/client/v3/sync":
+            self._send(200, json.dumps(_sync_response(query)).encode(),
+                       "application/json")
+            return
+
+        m = re.fullmatch(r"/_matrix/client/v3/rooms/([^/]+)/members", path)
+        if m:
+            chunk = [
+                {"type": "m.room.member", "state_key": uid,
+                 "content": {"membership": "join", "displayname": name}}
+                for uid, name in DISPLAY_NAMES.items()
+                if uid != MOCK_USER_ID
+            ]
+            self._send(200, json.dumps({"chunk": chunk}).encode(),
+                       "application/json")
+            return
+
+        m = re.fullmatch(r"/_matrix/client/v3/rooms/([^/]+)/event/([^/]+)", path)
+        if m:
+            event = _all_events().get(m.group(2))
+            if event is None:
+                self._send(404, b'{"errcode":"M_NOT_FOUND"}', "application/json")
+            else:
+                self._send(200, json.dumps(event).encode(), "application/json")
+            return
+
+        m = re.fullmatch(r"/_matrix/client/v3/rooms/([^/]+)/messages", path)
+        if m:
+            room = _matrix_rooms().get(m.group(1))
+            if room is None:
+                self._send(404, b'{"errcode":"M_NOT_FOUND"}', "application/json")
+                return
+            events = list(reversed(room["timeline"]["events"]))  # dir=b: newest first
+            try:
+                limit = int((query.get("limit") or ["100"])[0])
+            except ValueError:
+                limit = 100
+            frm = (query.get("from") or [None])[0]
+            start = int(frm[1:]) if frm and frm.startswith("t") and frm[1:].isdigit() else 0
+            chunk = events[start:start + limit]
+            end = f"t{start + limit}" if start + limit < len(events) else None
+            self._send(200, json.dumps({"chunk": chunk, "start": frm or "t0", "end": end}).encode(),
+                       "application/json")
             return
 
         if path == "/iserv/":
@@ -494,8 +718,32 @@ class MockIservHandler(BaseHTTPRequestHandler):
         parsed = urlparse(self.path)
         length = int(self.headers.get("Content-Length", "0"))
         body = self.rfile.read(length).decode("utf-8", "replace")
+        self._log_request(body_bytes=length)
         form = parse_qs(body)
         port = self.server.server_port  # type: ignore[attr-defined]
+
+        if parsed.path == "/iserv/messenger/authenticate":
+            self._send(200, json.dumps({
+                "access_token": MOCK_ACCESS_TOKEN,
+                "user_id": MOCK_USER_ID,
+                "home_server": "server",
+            }).encode(), "application/json")
+            return
+
+        if parsed.path == "/iserv/messenger/api/lookup/account":
+            try:
+                payload = json.loads(body) if body else {}
+            except ValueError:
+                payload = {}
+            identifiers = payload.get("identifiers") or []
+            accounts = {
+                uid: {"displayName": DISPLAY_NAMES[uid]}
+                for uid in identifiers
+                if uid in DISPLAY_NAMES
+            }
+            self._send(200, json.dumps({"accounts": accounts}).encode(),
+                       "application/json")
+            return
 
         if parsed.path == "/iserv/auth/login":
             user = form.get("_username", [""])[0]
@@ -535,6 +783,9 @@ def _filter(exercises: list[dict], query: dict) -> list[dict]:
 
 def make_mock_server(port: int = 0) -> ThreadingHTTPServer:
     server = ThreadingHTTPServer((HOST, port), MockIservHandler)
+    # request log for performance measurements: one entry per incoming
+    # request with method/path/query and request/response byte counts
+    server.request_log = []  # type: ignore[attr-defined]
     return server
 
 
