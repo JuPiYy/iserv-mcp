@@ -3,6 +3,9 @@
   "phases": {
     "start": 1795307870.966107,
     "analyse_plan": 1795308134.375997,
-    "implementierung_core": 1795308134.375997
-  }
+    "implementierung_core": 1795308134.375997,
+    "mock_erweitert_live_checks": 1795308796.3793752,
+    "tests_und_finaler_live_check": 1795309125.9261816
+  },
+  "session_end_epoch": 1795309125.9261816
 }
