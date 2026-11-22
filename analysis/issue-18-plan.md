@@ -167,3 +167,29 @@ Zwei sich ergänzende Maßnahmen (aus den Vorschlägen des Issues kombiniert):
 - [ ] Ausgabe abwärtskompatibel: `reply_to`-Struktur mit `event_id` bleibt
       erhalten (voll aufgelöst wenn möglich, sonst `{"event_id": ...}`).
 - [ ] Bestehende Tests grün.
+
+## 8. Addendum nach Umsetzung: Fehler-Loop + Root-Cause-Analyse
+
+**Fehler:** Erster Live-Check-Lauf (`issue-18-live-check.py`) lieferte 6/16
+PASS — `context`/`unread_messages` endeten mit `invalid_iserv_url`,
+`messages` mit `invalid_room` ("Expecting value: line 1 column 1"), der
+Mock-Log zeigte nach dem Sync einen Redirect auf `/iserv/auth/login`.
+
+**Root Cause:** Die Matrix-Routen des Mocks lagen hinter `_require_auth()`
+(Cookie-Check). Die Web-Session-Cookies (`IServSession`/`IServSAT`/...)
+haben `Path=/iserv` und werden von `requests` NICHT an `/_matrix/...`
+gesendet — reale Matrix-Endpunkte authentifizieren über den
+`Authorization: Bearer <access_token>`-Header, nicht über Cookies.
+`_require_auth()` leitete daher jeden `/_matrix/*`-GET auf die Login-Seite
+um (HTML statt JSON → `response.json()` → ValueError).
+
+**Korrektur (Plan-Abweichung):** Matrix-Routen in `mock_iserv.py` VOR den
+Cookie-Check verschoben und mit eigener Bearer-Prüfung
+(`_matrix_authorized()` gegen `MOCK_ACCESS_TOKEN`) versehen; Web-Routen
+(`/iserv/...`, inkl. `lookup/account`) bleiben cookie-basiert. Zusätzlich
+einen "Ghost"-Reply (Ziel `$ghost-event` existiert nirgends) in die
+synthetischen Daten aufgenommen, um den Fetch-Fallback-Pfad (1 paralleler
+GET, 404 toleriert) live zu prüfen.
+
+**Ergebnis nach Korrektur:** Branch 16/16 PASS, Basis 14/15 (der eine FAIL
+ist genau das Akzeptanz-Check, das nur der Branch erfüllt), pytest 88/88.
