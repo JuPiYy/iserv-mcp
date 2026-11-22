@@ -150,7 +150,7 @@ def parse_iso8601(value: str, field_name: str) -> datetime:
         parsed = datetime.fromisoformat(value.strip().replace("Z", "+00:00"))
     except (AttributeError, TypeError, ValueError) as error:
         raise ValueError(
-            f"'{field_name}' muss ein gÃ¼ltiger ISO-8601-Zeitstempel sein."
+            f"'{field_name}' muss ein gültiger ISO-8601-Zeitstempel sein."
         ) from error
     if parsed.tzinfo is None or parsed.utcoffset() is None:
         raise ValueError(f"'{field_name}' muss eine Zeitzone enthalten.")
@@ -163,7 +163,7 @@ def normalize_host(value: str) -> str:
         value = "https://" + value
     parsed = urlparse(value)
     if not parsed.netloc:
-        raise ValueError("UngÃ¼ltige iServ-URL")
+        raise ValueError("Ungültige iServ-URL")
     return f"{parsed.scheme}://{parsed.netloc}"
 
 
@@ -179,7 +179,7 @@ def login(session: requests.Session, base_url: str, username: str, password: str
     )
     response.raise_for_status()
     if "Anmeldung fehlgeschlagen" in response.text:
-        raise RuntimeError("Anmeldung fehlgeschlagen. Benutzername oder Passwort prÃ¼fen.")
+        raise RuntimeError("Anmeldung fehlgeschlagen. Benutzername oder Passwort prüfen.")
 
     home = session.get(home_url, allow_redirects=True, timeout=20)
     home.raise_for_status()
@@ -197,7 +197,7 @@ def login(session: requests.Session, base_url: str, username: str, password: str
         for name in ("IServSAT", "IServSATId", "IServSession")
     ):
         raise RuntimeError(
-            "Keine iServ-Sitzung erkannt. Die Schule kÃ¶nnte einen abweichenden "
+            "Keine iServ-Sitzung erkannt. Die Schule könnte einen abweichenden "
             "Login, SSO, CAPTCHA oder 2FA verwenden."
         )
 
@@ -215,7 +215,7 @@ def authenticate_messenger(
     required = ("access_token", "user_id", "home_server")
     missing = [key for key in required if not data.get(key)]
     if missing:
-        message = data.get("message", "UnvollstÃ¤ndige Messenger-Antwort")
+        message = data.get("message", "Unvollständige Messenger-Antwort")
         raise RuntimeError(f"{message}; fehlend: {', '.join(missing)}")
     return data
 
@@ -441,20 +441,34 @@ def list_room_details(
     )
 
 
+def list_rooms_by_id(
+    session: requests.Session,
+    auth: dict[str, str],
+    matrix_base_url: str,
+) -> dict[str, tuple[str, str]]:
+    """Index all joined rooms by room_id with exactly ONE Matrix sync.
+
+    ``list_rooms()`` performs a full ``/_matrix/client/v3/sync`` (plus member
+    fetches for unnamed rooms and one display-name lookup). Calling it once
+    per requested room — as ``find_room_by_id()`` did historically — costs
+    one full sync per room. This helper resolves the room list exactly once
+    per call so that N requested room_ids cause exactly 1 sync instead of N.
+    """
+    return {
+        room[1]: room for room in list_rooms(session, auth, matrix_base_url)
+    }
+
+
 def find_room_by_id(
     session: requests.Session,
     auth: dict[str, str],
     matrix_base_url: str,
     room_id: str,
 ) -> tuple[str, str]:
-    matches = [
-        room
-        for room in list_rooms(session, auth, matrix_base_url)
-        if room[1] == room_id
-    ]
-    if not matches:
+    room = list_rooms_by_id(session, auth, matrix_base_url).get(room_id)
+    if room is None:
         raise ValueError(f"Kein Raum gefunden: {room_id}")
-    return matches[0]
+    return room
 
 
 def message_from_event(

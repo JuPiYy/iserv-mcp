@@ -516,12 +516,15 @@ class RequestLogEntry(tuple):
     def __new__(cls, method: str, path: str, status: int, query: str = ""):
         self = super().__new__(cls, (method, path, status))
         self.query = query
+        self.t = time.time()
         return self
 
     def __getitem__(self, key):
         if isinstance(key, str):
             if key == "query":
                 return self.query
+            if key == "t":
+                return self.t
             return tuple.__getitem__(self, {"method": 0, "path": 1, "status": 2}[key])
         return tuple.__getitem__(self, key)
 
@@ -580,6 +583,65 @@ def make_matrix_events(
     return events
 
 
+# Synthetic Matrix messenger data ------------------------------------------
+# Used by the live MCP checks (e.g. issue-19-live-check.py). Mirrors the
+# real iServ behaviour relevant for the messenger tools:
+#   * GET /_matrix/client/v3/sync returns all joined rooms; named rooms
+#     carry m.room.name in state, UNNAMED (DM) rooms carry NO member state
+#     (lazy loading) -> the client must fetch /rooms/{id}/members.
+#   * POST /iserv/messenger/authenticate issues a Matrix access token.
+#   * POST /iserv/messenger/api/lookup/account resolves display names.
+#   * GET /_matrix/client/v3/rooms/{id}/messages returns the (single-page)
+#     history, newest first.
+#   * GET /_matrix/client/v3/rooms/{id}/event/{eid} returns one event.
+
+MOCK_MATRIX_SERVER = "mock"
+MOCK_MATRIX_USER_ID = f"@mockuser:{MOCK_MATRIX_SERVER}"
+MOCK_MATRIX_TOKEN = "mock-matrix-access-token"
+
+
+def _matrix_events(
+    room_id: str, count: int, *, with_reply: bool, now_ms: int
+) -> list[dict]:
+    slug = room_id.strip("!").replace(":", "_")
+    events: list[dict] = []
+    for i in range(count):
+        sender = f"@user{(i % 3) + 1}:{MOCK_MATRIX_SERVER}"
+        events.append(
+            {
+                "type": "m.room.message",
+                "event_id": f"${slug}_m{i}",
+                "sender": sender,
+                "origin_server_ts": now_ms - (i + 1) * 3_600_000,
+                "content": {
+                    "msgtype": "m.text",
+                    "body": f"Nachricht {i + 1} in {room_id}",
+                },
+            }
+        )
+    if with_reply and events:
+        parent = events[0]
+        events.append(
+            {
+                "type": "m.room.message",
+                "event_id": f"${slug}_reply",
+                "sender": f"@user2:{MOCK_MATRIX_SERVER}",
+                "origin_server_ts": now_ms - 1_800_000,
+                "content": {
+                    "msgtype": "m.text",
+                    "body": (
+                        f"> <{parent['sender']}> {parent['content']['body']}\n\n"
+                        f"Antwort in {room_id}"
+                    ),
+                    "m.relates_to": {
+                        "m.in_reply_to": {"event_id": parent["event_id"]}
+                    },
+                },
+            }
+        )
+    return events
+
+
 def _matrix_member_event(user_id: str, ts: int) -> dict:
     return {
         "type": "m.room.member",
@@ -591,6 +653,68 @@ def _matrix_member_event(user_id: str, ts: int) -> dict:
             "membership": "join",
             "displayname": MOCK_DISPLAY_NAMES.get(user_id, user_id),
         },
+    }
+
+
+def build_matrix_rooms(
+    room_count: int = 12,
+    unnamed_count: int = 3,
+    now_ms: int | None = None,
+) -> dict[str, dict]:
+    """Build {room_id: {"name", "members", "events", "unread"}} fixtures."""
+    now_ms = now_ms if now_ms is not None else int(time.time() * 1000)
+    rooms: dict[str, dict] = {}
+    for i in range(1, room_count + 1):
+        room_id = f"!room{i:02d}:{MOCK_MATRIX_SERVER}"
+        members = [MOCK_MATRIX_USER_ID] + [
+            f"@user{j}:{MOCK_MATRIX_SERVER}" for j in range(1, 4)
+        ]
+        rooms[room_id] = {
+            "name": f"Raum {i:02d}" if i > unnamed_count else None,
+            "members": members,
+            "events": _matrix_events(
+                room_id, 3, with_reply=(i == 1), now_ms=now_ms
+            ),
+            "unread": 2 if i in (1, 4) else 0,
+        }
+    return rooms
+
+
+def matrix_sync_payload(rooms: dict[str, dict], now_ms: int) -> dict:
+    join: dict[str, dict] = {}
+    for room_id, spec in rooms.items():
+        state_events: list[dict] = []
+        if spec["name"] is not None:
+            state_events.append(
+                {
+                    "type": "m.room.name",
+                    "state_key": "",
+                    "event_id": f"$name_{room_id}",
+                    "sender": f"@user1:{MOCK_MATRIX_SERVER}",
+                    "origin_server_ts": now_ms - 86_400_000,
+                    "content": {"name": spec["name"]},
+                }
+            )
+        account_events: list[dict] = []
+        if spec["unread"]:
+            # marker points BEFORE the timeline events, so the unread slice
+            # is derived from the notification count (message_events[-count:])
+            account_events.append(
+                {
+                    "type": "m.fully_read",
+                    "content": {"event_id": f"$fully_read_{room_id}"},
+                }
+            )
+        join[room_id] = {
+            "state": {"events": state_events},
+            "timeline": {"events": spec["events"][:1]},
+            "unread_notifications": {"notification_count": spec["unread"]},
+            "account_data": {"events": account_events},
+        }
+    return {
+        "next_batch": "mock-sync-batch",
+        "rooms": {"join": join},
+        "account_data": {"events": []},
     }
 
 
@@ -620,10 +744,6 @@ class MockIservHandler(BaseHTTPRequestHandler):
 
     def _send(self, status: int, body: bytes, content_type: str = "text/html; charset=utf-8",
               headers: list[tuple[str, str]] | None = None) -> None:
-        # optional simulated round-trip time per request (issue #17 timing)
-        rtt_ms = getattr(self.server, "rtt_ms", 0)
-        if rtt_ms:
-            time.sleep(rtt_ms / 1000.0)
         # request log: one entry per response; RequestLogEntry is a
         # (method, path, status) tuple that also supports dict-style access
         log = getattr(self.server, "request_log", None)
@@ -703,12 +823,18 @@ class MockIservHandler(BaseHTTPRequestHandler):
         )
 
     def _log_request(self, method: str, parsed) -> None:
-        """Simulate network latency (RTT) once per request. The request-log
-        entry itself is appended by _send (one entry per response, guarded
-        by request_lock), so tuple-style and dict-style readers both work."""
-        latency_ms = float(getattr(self.server, "latency_ms", 0.0) or 0.0)
-        if latency_ms > 0:
-            time.sleep(latency_ms / 1000.0)
+        """Simulate network latency (RTT) once per request: the largest of
+        server.latency_ms (issue #18), server.rtt_ms (issue #17) and
+        server.latency in seconds (issue #19). The request-log entry itself
+        is appended by _send (one entry per response, guarded by
+        request_lock), so tuple-style and dict-style readers both work."""
+        delay = max(
+            float(getattr(self.server, "latency_ms", 0.0) or 0.0) / 1000.0,
+            float(getattr(self.server, "rtt_ms", 0) or 0) / 1000.0,
+            float(getattr(self.server, "latency", 0.0) or 0.0),
+        )
+        if delay > 0:
+            time.sleep(delay)
 
     def _send_json(self, status: int, payload: dict) -> None:
         self._send(
@@ -716,46 +842,59 @@ class MockIservHandler(BaseHTTPRequestHandler):
         )
 
     # -- Matrix mock routes -------------------------------------------------
-    def _matrix_sync(self, query: dict) -> None:
-        events = list(getattr(self.server, "matrix_events", []))  # type: ignore[attr-defined]
-        now_ms = int(time.time() * 1000)
-        state = [
-            {
-                "type": "m.room.name",
-                "state_key": "",
-                "event_id": "$roomname",
-                "sender": MOCK_USER_ID,
-                "origin_server_ts": now_ms,
-                "content": {"name": MOCK_ROOM_NAME},
+    def _require_matrix_auth(self) -> bool:
+        # session cookies are scoped to Path=/iserv, so /_matrix/* requests
+        # carry no cookies; they authenticate via the Bearer token instead
+        # (kept from issue #19; the router uses the stricter
+        # _require_matrix_token because it also implements the 401 sim)
+        if self._authenticated():
+            return True
+        if (self.headers.get("Authorization") or "").startswith("Bearer "):
+            return True
+        self._send(401, b'{"error":"unauthorized"}', "application/json")
+        return False
+
+    def _matrix_room_spec(self, room_id: str) -> dict | None:
+        """Room fixture: multi-room ``server.matrix_rooms`` (issue #19) or
+        the single-room ``server.matrix_events`` history (issue #18)."""
+        rooms = getattr(self.server, "matrix_rooms", None) or {}
+        if room_id in rooms:
+            return rooms[room_id]
+        events = getattr(self.server, "matrix_events", None)
+        if room_id == MOCK_ROOM_ID and events:
+            return {
+                "name": MOCK_ROOM_NAME,
+                "members": [MOCK_USER_ID, *MOCK_SENDERS],
+                "events": list(events),
+                "unread": 3,
             }
-        ]
-        state.extend(
-            _matrix_member_event(uid, now_ms)
-            for uid in [MOCK_USER_ID, *MOCK_SENDERS]
-        )
-        room_data = {
-            "unread_notifications": {"notification_count": 3},
-            "state": {"events": state},
-            "timeline": {"events": events[-50:], "limited": False, "prev_batch": "t0"},
-            # fully_read marker NOT inside the timeline -> the client falls
-            # back to "last notification_count message events"
-            "account_data": {"events": [{"type": "m.fully_read", "content": {"event_id": "$m0"}}]},
-            "ephemeral": {"events": []},
-        }
-        self._send_json(
-            200,
-            {
-                "next_batch": "s1",
-                "rooms": {"join": {MOCK_ROOM_ID: room_data}, "invite": {}, "leave": {}},
-                "account_data": {"events": []},
-            },
-        )
+        return None
+
+    def _matrix_sync(self, query: dict) -> None:
+        override = getattr(self.server, "matrix_sync", None)
+        if override is not None:
+            self._send_json(200, override)
+            return
+        now_ms = int(time.time() * 1000)
+        rooms = dict(getattr(self.server, "matrix_rooms", None) or {})
+        if getattr(self.server, "matrix_events", None):
+            rooms[MOCK_ROOM_ID] = {
+                "name": MOCK_ROOM_NAME,
+                "members": [MOCK_USER_ID, *MOCK_SENDERS],
+                "events": list(self.server.matrix_events),  # type: ignore[attr-defined]
+                "unread": 3,
+            }
+        payload = matrix_sync_payload(rooms, now_ms)
+        payload["rooms"].setdefault("invite", {})
+        payload["rooms"].setdefault("leave", {})
+        self._send_json(200, payload)
 
     def _matrix_messages(self, room_id: str, query: dict) -> None:
-        if room_id != MOCK_ROOM_ID:
+        spec = self._matrix_room_spec(room_id)
+        if spec is None:
             self._send_json(404, {"errcode": "M_NOT_FOUND", "error": "Room not found"})
             return
-        events = list(getattr(self.server, "matrix_events", []))  # type: ignore[attr-defined]
+        events = list(spec["events"])
         limit = max(1, int((query.get("limit") or ["100"])[0]))
         frm = (query.get("from") or [None])[0]
         # dir=b: events are returned newest first; the "from" token is the
@@ -763,25 +902,32 @@ class MockIservHandler(BaseHTTPRequestHandler):
         pos = len(events) if frm is None else max(0, int(frm))
         start = max(0, pos - limit)
         chunk = list(reversed(events[start:pos]))
-        self._send_json(200, {"chunk": chunk, "start": str(pos), "end": str(start)})
+        end = str(start) if start > 0 else None  # None stops pagination
+        self._send_json(200, {"chunk": chunk, "start": str(pos), "end": end})
 
     def _matrix_event(self, room_id: str, event_id: str) -> None:
-        if room_id != MOCK_ROOM_ID:
-            self._send_json(404, {"errcode": "M_NOT_FOUND", "error": "Room not found"})
-            return
-        by_id = getattr(self.server, "matrix_events_by_id", {})  # type: ignore[attr-defined]
-        event = by_id.get(event_id)
+        event = None
+        spec = self._matrix_room_spec(room_id)
+        if spec is not None:
+            event = next(
+                (e for e in spec["events"] if e.get("event_id") == event_id), None
+            )
+        if event is None:
+            by_id = getattr(self.server, "matrix_events_by_id", {})
+            event = by_id.get(event_id)
         if event is None:
             self._send_json(404, {"errcode": "M_NOT_FOUND", "error": "Event not found"})
             return
         self._send_json(200, event)
 
     def _matrix_members(self, room_id: str, query: dict) -> None:
-        if room_id != MOCK_ROOM_ID:
+        spec = self._matrix_room_spec(room_id)
+        if spec is None:
             self._send_json(404, {"errcode": "M_NOT_FOUND", "error": "Room not found"})
             return
         now_ms = int(time.time() * 1000)
-        chunk = [_matrix_member_event(uid, now_ms) for uid in [MOCK_USER_ID, *MOCK_SENDERS]]
+        members = spec.get("members") or [MOCK_USER_ID, *MOCK_SENDERS]
+        chunk = [_matrix_member_event(uid, now_ms) for uid in members]
         self._send_json(200, {"chunk": chunk})
 
     # -- routing ----------------------------------------------------------
@@ -985,44 +1131,93 @@ def _filter(exercises: list[dict], query: dict) -> list[dict]:
     return result
 
 
+class MockIservServer(ThreadingHTTPServer):
+    """ThreadingHTTPServer with a request log, optional per-request latency
+    (simulated RTT, for performance measurements) and the synthetic Matrix
+    messenger state (union of the issue #17/#18/#19 mock extensions)."""
+
+    daemon_threads = True
+
+    def __init__(
+        self,
+        server_address,
+        handler_class=MockIservHandler,
+        *,
+        num_messages: int = 500,
+        num_replies: int = 100,
+        latency_ms: float = 0.0,
+        latency: float = 0.0,
+        matrix_rooms: dict | None = None,
+        room_count: int = 12,
+        unnamed_count: int = 3,
+    ) -> None:
+        super().__init__(server_address, handler_class)
+        # observability + fault injection for the perf live checks:
+        #   request_log: one RequestLogEntry per response (tuple + dict access)
+        #   request_lock: lock guarding request_log
+        #   rtt_ms / latency_ms / latency: artificial per-request latency
+        #   token_epoch / expire_tokens: invalidate the Matrix token (401)
+        #   web_expire: invalidate the web session cookies (401)
+        self.request_log: list = []
+        self.request_lock = threading.Lock()
+        self.rtt_ms = 0
+        self.latency = float(latency)
+        self.latency_ms = max(float(latency_ms), float(latency))
+        self.token_epoch = 0
+        self.expire_tokens = False
+        self.web_expire = False
+        # single-room event history (issue #18 live checks)
+        self.matrix_events = make_matrix_events(
+            num_messages=num_messages, num_replies=num_replies
+        )
+        self.matrix_events_by_id = {
+            event["event_id"]: event for event in self.matrix_events
+        }
+        # multi-room fixtures (issue #19 live checks)
+        self.matrix_rooms = (
+            matrix_rooms
+            if matrix_rooms is not None
+            else build_matrix_rooms(room_count=room_count, unnamed_count=unnamed_count)
+        )
+        # optional explicit /sync payload override (issue #19)
+        self.matrix_sync = None
+
+
 def make_mock_server(
     port: int = 0,
     *,
     num_messages: int = 500,
     num_replies: int = 100,
     latency_ms: float = 0.0,
-) -> ThreadingHTTPServer:
+    latency: float = 0.0,
+    matrix_rooms: dict | None = None,
+    room_count: int = 12,
+    unnamed_count: int = 3,
+) -> MockIservServer:
     """Mock iServ server (web login + exercise module + Matrix client API).
 
-    The returned server exposes:
-      - ``server_port``: the bound port (``port=0`` -> random free port)
+    ``port=0`` picks a random free port. The returned server exposes:
+      - ``server_port``: the bound port
       - ``request_log``: one RequestLogEntry per response; tuple
         ``(method, path, status)`` with extra dict-style keys ``method`` /
         ``path`` / ``status`` / ``query``
       - ``request_lock``: lock guarding ``request_log``
-      - ``matrix_events`` / ``matrix_events_by_id``: synthetic room history
-      - ``latency_ms`` / ``rtt_ms``: artificial per-request latency (RTT)
+      - ``matrix_events`` / ``matrix_events_by_id``: single-room history (#18)
+      - ``matrix_rooms`` / ``matrix_sync``: multi-room fixtures (#19)
+      - ``latency_ms`` / ``latency`` / ``rtt_ms``: artificial per-request RTT
       - ``token_epoch`` / ``expire_tokens`` / ``web_expire``: 401 simulation
     """
-    server = ThreadingHTTPServer((HOST, port), MockIservHandler)
-    # observability + fault injection for the perf live checks:
-    #   request_log: one RequestLogEntry per response (tuple + dict access)
-    #   request_lock: lock guarding request_log
-    #   rtt_ms / latency_ms: artificial per-request latency (RTT simulation)
-    #   matrix_events / matrix_events_by_id: synthetic room history
-    #   token_epoch / expire_tokens: invalidate the Matrix token (401, #17)
-    #   web_expire: invalidate the web session cookies (401, #17)
-    server.request_log = []  # type: ignore[attr-defined]
-    server.request_lock = threading.Lock()  # type: ignore[attr-defined]
-    server.rtt_ms = 0  # type: ignore[attr-defined]
-    server.latency_ms = latency_ms  # type: ignore[attr-defined]
-    server.token_epoch = 0  # type: ignore[attr-defined]
-    server.expire_tokens = False  # type: ignore[attr-defined]
-    server.web_expire = False  # type: ignore[attr-defined]
-    events = make_matrix_events(num_messages=num_messages, num_replies=num_replies)
-    server.matrix_events = events  # type: ignore[attr-defined]
-    server.matrix_events_by_id = {event["event_id"]: event for event in events}  # type: ignore[attr-defined]
-    return server
+    return MockIservServer(
+        (HOST, port),
+        MockIservHandler,
+        num_messages=num_messages,
+        num_replies=num_replies,
+        latency_ms=latency_ms,
+        latency=latency,
+        matrix_rooms=matrix_rooms,
+        room_count=room_count,
+        unnamed_count=unnamed_count,
+    )
 
 
 if __name__ == "__main__":
