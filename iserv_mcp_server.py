@@ -20,6 +20,7 @@ from datetime import datetime, timedelta, timezone
 import hmac
 import ipaddress
 import json
+import logging
 import os
 from pathlib import Path
 import re
@@ -131,6 +132,23 @@ def _environment_list(name: str) -> list[str]:
     return [item.strip() for item in os.environ.get(name, "").split(",") if item.strip()]
 
 
+class _SseTeardownNoiseFilter(logging.Filter):
+    """Filtert das erwartete Teardown-Rauschen des mcp-SDK heraus.
+
+    Beendet ein Client die MCP-Session (DELETE /mcp bzw. Verbindungsabbruch),
+    waehrend noch ein GET-SSE-Stream offen ist, loggt das mcp-SDK in
+    ``standalone_sse_writer`` ein ``anyio.ClosedResourceError`` als ERROR mit
+    Traceback. Das ist harmloses, erwartetes Verhalten beim Session-Ende
+    (siehe Issue #35), kein Serverfehler.
+    """
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        if record.name != "mcp.server.streamable_http":
+            return True
+        exc = record.exc_info[1] if record.exc_info else None
+        return not isinstance(exc, anyio.ClosedResourceError)
+
+
 def _transport_security_settings() -> TransportSecuritySettings:
     enabled = os.environ.get("MCP_DNS_REBIND_PROTECTION", "true").strip().lower() not in {
         "0",
@@ -153,18 +171,35 @@ def _transport_security_settings() -> TransportSecuritySettings:
             allowed_origins.append(public_origin)
     if enabled and not allowed_hosts:
         host = os.environ.get("MCP_HOST", "127.0.0.1")
-        allowed_hosts = [f"{host}:*"]
-        if host == "127.0.0.1":
-            allowed_hosts.append("localhost:*")
-        if not allowed_origins:
-            allowed_origins = [
-                f"http://{host}:*",
-                f"https://{host}:*",
-            ]
+        if host in {"0.0.0.0", "::", ""}:
+            # Wildcard-Bindung (z. B. Docker mit MCP_HOST=0.0.0.0): das Muster
+            # "0.0.0.0:*" matcht keinen echten Host-Header eines Clients und
+            # wuerde jede Anfrage mit 421 ablehnen. Stattdessen lokale
+            # Standardnamen erlauben; Dienstnamen im Container-Netzwerk
+            # konfiguriert man ueber MCP_ALLOWED_HOSTS.
+            allowed_hosts = ["127.0.0.1:*", "localhost:*", "[::1]:*"]
+            if not allowed_origins:
+                allowed_origins = [
+                    "http://127.0.0.1:*",
+                    "https://127.0.0.1:*",
+                    "http://localhost:*",
+                    "https://localhost:*",
+                    "http://[::1]:*",
+                    "https://[::1]:*",
+                ]
+        else:
+            allowed_hosts = [f"{host}:*"]
             if host == "127.0.0.1":
-                allowed_origins.extend(
-                    ["http://localhost:*", "https://localhost:*"]
-                )
+                allowed_hosts.append("localhost:*")
+            if not allowed_origins:
+                allowed_origins = [
+                    f"http://{host}:*",
+                    f"https://{host}:*",
+                ]
+                if host == "127.0.0.1":
+                    allowed_origins.extend(
+                        ["http://localhost:*", "https://localhost:*"]
+                    )
     return TransportSecuritySettings(
         enable_dns_rebinding_protection=enabled,
         allowed_hosts=allowed_hosts,
@@ -867,6 +902,10 @@ def _ensure_certificate(certfile: Path, keyfile: Path) -> None:
 
 def run_http() -> None:
     import uvicorn
+
+    # Expected teardown noise from the mcp SDK (session ended while a GET SSE
+    # stream was open) must not appear as ERROR traceback in the logs.
+    logging.getLogger("mcp.server.streamable_http").addFilter(_SseTeardownNoiseFilter())
 
     tls_enabled = os.environ.get("MCP_TLS_ENABLED", "true").strip().lower() not in {
         "0", "false", "no", "off"
