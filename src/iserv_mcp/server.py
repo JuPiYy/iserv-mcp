@@ -1162,14 +1162,14 @@ def run_http() -> None:
     token = config.env_str_stripped("MCP_API_TOKEN")
     if not token:
         raise RuntimeError("MCP_API_TOKEN muss als Umgebungsvariable gesetzt sein.")
-    config = uvicorn.Config(
+    server_config = uvicorn.Config(
         BearerTokenMiddleware(mcp.streamable_http_app(), token),
         host=mcp.settings.host,
         port=mcp.settings.port,
         log_level=mcp.settings.log_level.lower(),
         **ssl_kwargs,
     )
-    anyio.run(uvicorn.Server(config).serve)
+    anyio.run(uvicorn.Server(server_config).serve)
 
 
 def main() -> None:
