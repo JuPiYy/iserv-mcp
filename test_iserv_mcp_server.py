@@ -661,6 +661,180 @@ def test_get_last_messages_marks_event_id_only_for_reply_referenced(
     assert by_body["Original"]["event_id"] == "$p"
 
 
+# ---------------------------------------------------------------------------
+# issue #23: faster message pagination (large page limit, sequential pages)
+# ---------------------------------------------------------------------------
+
+
+def _install_paginating_backend(
+    monkeypatch, chunks: list[dict[str, Any]]
+) -> tuple[list[str], list[dict[str, Any]]]:
+    """Fake matrix_get that returns the chunks in order and records params."""
+    calls: list[str] = []
+    params_seen: list[dict[str, Any]] = []
+
+    def fake_matrix_get(
+        session: Any, base_url: str, auth: dict[str, str], path: str, **kwargs: Any
+    ) -> dict[str, Any]:
+        calls.append(path)
+        params_seen.append(dict(kwargs.get("params") or {}))
+        index = len(calls) - 1
+        return chunks[index] if index < len(chunks) else {"chunk": [], "end": None}
+
+    monkeypatch.setattr(iserv_messenger_rooms, "matrix_get", fake_matrix_get)
+    monkeypatch.setattr(
+        iserv_messenger_rooms, "resolve_display_names", lambda *a, **k: {}
+    )
+    monkeypatch.setattr(iserv_messenger_rooms, "resolve_replies", lambda *a, **k: None)
+    return calls, params_seen
+
+
+def test_get_last_messages_uses_large_page_limit(monkeypatch) -> None:
+    """Pagination requests MESSAGES_PAGE_LIMIT events per /messages call."""
+    calls, params_seen = _install_paginating_backend(
+        monkeypatch, [{"chunk": [], "end": None}]
+    )
+
+    iserv_messenger_rooms.get_last_messages(
+        None, {}, "https://matrix", ("Raum", "!r:server"), window_hours=0, now=NOW
+    )
+
+    assert len(calls) == 1
+    assert calls[0].endswith("/rooms/!r:server/messages")
+    assert params_seen[0]["limit"] == iserv_messenger_rooms.MESSAGES_PAGE_LIMIT
+    assert iserv_messenger_rooms.MESSAGES_PAGE_LIMIT == 1000
+    assert params_seen[0]["dir"] == "b"
+    assert "from" not in params_seen[0]  # first page has no "from" token
+
+
+def test_get_last_messages_full_history_needs_few_requests(monkeypatch) -> None:
+    """Issue #23: a 5000-event room is fetched in ceil(5000/1000)=5 data
+    pages (+1 terminating empty page) instead of 50 pages with limit=100."""
+    total = 5000
+    page = iserv_messenger_rooms.MESSAGES_PAGE_LIMIT
+    chunks: list[dict[str, Any]] = []
+    for p in range(total // page):
+        start = total - (p + 1) * page  # [start, start+page) = page indices
+        # dir=b returns newest first: event i is newer the larger i is
+        events = [
+            _event(f"$e{i}", NOW - timedelta(seconds=total - i), body=f"m{i}")
+            for i in range(start + page - 1, start - 1, -1)
+        ]
+        chunks.append({"chunk": events, "end": f"t{start}"})
+
+    calls, params_seen = _install_paginating_backend(monkeypatch, chunks)
+
+    messages = iserv_messenger_rooms.get_last_messages(
+        None, {}, "https://matrix", ("Raum", "!r:server"), window_hours=0, now=NOW
+    )
+
+    data_pages = total // page
+    assert len(calls) == data_pages + 1  # 5 data pages + 1 terminating empty page
+    assert all(p["limit"] == page for p in params_seen)
+    # pages are chained via the previous page's "end" token
+    assert "from" not in params_seen[0]
+    for i in range(1, len(params_seen)):
+        assert params_seen[i]["from"] == chunks[i - 1]["end"]
+    # legacy limit=100 would have needed 50 data pages + 1
+    assert len(calls) < total // iserv_messenger_rooms.LEGACY_MESSAGES_PAGE_LIMIT
+    assert len(messages) == total
+    assert messages[0]["body"] == f"m{total - 1}"  # newest first
+    assert messages[-1]["body"] == "m0"
+
+
+def test_get_last_messages_http400_on_large_limit_falls_back_once(
+    monkeypatch,
+) -> None:
+    """A server rejecting limit=1000 with 400 gets one retry with limit=100."""
+
+    class _Resp:
+        status_code = 400
+
+    params_seen: list[dict[str, Any]] = []
+
+    def fake_matrix_get(
+        session: Any, base_url: str, auth: dict[str, str], path: str, **kwargs: Any
+    ) -> dict[str, Any]:
+        params = dict(kwargs.get("params") or {})
+        params_seen.append(params)
+        if params.get("limit") == iserv_messenger_rooms.MESSAGES_PAGE_LIMIT:
+            error = requests.HTTPError("400 Client Error")
+            error.response = _Resp()
+            raise error
+        return {
+            "chunk": [_event("$e1", NOW - timedelta(hours=1), body="alt")],
+            "end": None,
+        }
+
+    monkeypatch.setattr(iserv_messenger_rooms, "matrix_get", fake_matrix_get)
+    monkeypatch.setattr(
+        iserv_messenger_rooms, "resolve_display_names", lambda *a, **k: {}
+    )
+    monkeypatch.setattr(iserv_messenger_rooms, "resolve_replies", lambda *a, **k: None)
+
+    messages = iserv_messenger_rooms.get_last_messages(
+        None, {}, "https://matrix", ("Raum", "!r:server"), window_hours=0, now=NOW
+    )
+
+    assert [p["limit"] for p in params_seen] == [
+        iserv_messenger_rooms.MESSAGES_PAGE_LIMIT,
+        iserv_messenger_rooms.LEGACY_MESSAGES_PAGE_LIMIT,
+    ]
+    assert [m["body"] for m in messages] == ["alt"]
+
+
+def test_get_last_messages_reraises_non_400_and_late_page_errors(
+    monkeypatch,
+) -> None:
+    """Non-400 errors and 400s on later pages (from-token set) are NOT
+    swallowed by the fallback."""
+
+    class _Resp:
+        def __init__(self, status_code: int) -> None:
+            self.status_code = status_code
+
+    def make_fake(status_code: int, fail_on_from: bool):
+        def fake_matrix_get(
+            session: Any, base_url: str, auth: dict[str, str], path: str, **kwargs: Any
+        ) -> dict[str, Any]:
+            params = dict(kwargs.get("params") or {})
+            if (params.get("from") is not None) == fail_on_from:
+                error = requests.HTTPError(f"{status_code} error")
+                error.response = _Resp(status_code)
+                raise error
+            if params.get("from") is None:
+                return {
+                    "chunk": [_event("$e1", NOW - timedelta(hours=1), body="neu")],
+                    "end": "t1",
+                }
+            return {"chunk": [], "end": None}
+
+        return fake_matrix_get
+
+    monkeypatch.setattr(
+        iserv_messenger_rooms, "resolve_display_names", lambda *a, **k: {}
+    )
+    monkeypatch.setattr(iserv_messenger_rooms, "resolve_replies", lambda *a, **k: None)
+
+    # 500 on the first page: propagates (no fallback for non-400)
+    monkeypatch.setattr(
+        iserv_messenger_rooms, "matrix_get", make_fake(500, fail_on_from=False)
+    )
+    with pytest.raises(requests.HTTPError):
+        iserv_messenger_rooms.get_last_messages(
+            None, {}, "https://matrix", ("Raum", "!r:server"), window_hours=0, now=NOW
+        )
+
+    # 400 on a LATER page (from token set): propagates, no retry
+    monkeypatch.setattr(
+        iserv_messenger_rooms, "matrix_get", make_fake(400, fail_on_from=True)
+    )
+    with pytest.raises(requests.HTTPError):
+        iserv_messenger_rooms.get_last_messages(
+            None, {}, "https://matrix", ("Raum", "!r:server"), window_hours=0, now=NOW
+        )
+
+
 def _install_sync_backend(monkeypatch, sync_data: dict[str, Any]) -> list[str]:
     calls: list[str] = []
 

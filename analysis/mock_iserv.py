@@ -22,7 +22,9 @@ the server binds to 127.0.0.1.
 from __future__ import annotations
 
 import html
+import json
 import re
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
@@ -368,6 +370,145 @@ def _authorize_query() -> str:
     )
 
 
+# Matrix messenger fixtures ---------------------------------------------------
+# Synthetic Matrix rooms + endpoints emulating the messenger backend that the
+# MCP server talks to via /_matrix/client/v3/* (bearer token) and
+# /iserv/messenger/* (web session). Used by the live checks to count upstream
+# requests (server.request_log) and to simulate RTT (server.request_delay).
+
+MATRIX_ACCESS_TOKEN = "mock-matrix-access-token"
+MATRIX_USER_ID = "@mockuser:mock"
+MATRIX_HOME_SERVER = "mock"
+# Generous server-side cap for the "limit" param of /messages (Synapse does
+# not cap below this either); the requested raw value is kept in the log.
+MOCK_MATRIX_MAX_LIMIT = 10000
+
+BIG_ROOM_ID = "!big:mock"
+SMALL_ROOM_ID = "!small:mock"
+BIG_ROOM_MESSAGE_COUNT = 5000
+BIG_ROOM_SPAN_MS = 30 * 24 * 3600 * 1000  # 30 days
+
+
+def _matrix_message_event(
+    event_id: str,
+    ts_ms: int,
+    sender: str,
+    body: str,
+    content_extra: dict | None = None,
+) -> dict:
+    content = {"msgtype": "m.text", "body": body}
+    if content_extra:
+        content.update(content_extra)
+    return {
+        "type": "m.room.message",
+        "event_id": event_id,
+        "sender": sender,
+        "origin_server_ts": ts_ms,
+        "content": content,
+    }
+
+
+def _member_event(user_id: str) -> dict:
+    return {
+        "type": "m.room.member",
+        "state_key": user_id,
+        "sender": user_id,
+        "content": {"membership": "join", "displayname": user_id.split(":")[0].lstrip("@")},
+    }
+
+
+def build_matrix_rooms(now_ms: int | None = None) -> dict[str, dict]:
+    """Synthetic rooms: one big room (5000 messages over 30 days, newest =
+    now) and one small room (3 recent messages incl. one reply, 2 unread).
+
+    Events are stored oldest-first. Pagination tokens are index-based:
+    "t{i}" denotes the boundary right before event i, so dir=b&from=t{k}
+    returns the events with index < k (newest first), like Synapse.
+    """
+    now_ms = int(now_ms if now_ms is not None else time.time() * 1000)
+    step = BIG_ROOM_SPAN_MS // BIG_ROOM_MESSAGE_COUNT
+    big_events = [
+        _matrix_message_event(
+            f"$big{i}",
+            now_ms - (BIG_ROOM_MESSAGE_COUNT - 1 - i) * step,
+            "@alice:mock" if i % 2 == 0 else "@bob:mock",
+            f"Nachricht {i} im großen Raum",
+        )
+        for i in range(BIG_ROOM_MESSAGE_COUNT)
+    ]
+    small_bodies = [
+        "Hallo im kleinen Raum",
+        "> <@alice:mock> Hallo im kleinen Raum\n\nAntwort darauf",
+        "Zweite Nachricht",
+    ]
+    small_events = [
+        _matrix_message_event(
+            f"$small{i}",
+            now_ms - (3 - i) * 3600 * 1000,
+            "@bob:mock" if i == 1 else "@alice:mock",
+            small_bodies[i],
+            {"m.relates_to": {"m.in_reply_to": {"event_id": "$small0"}}}
+            if i == 1
+            else None,
+        )
+        for i in range(3)
+    ]
+    return {
+        BIG_ROOM_ID: {
+            "name": "Großer Raum",
+            "events": big_events,
+            "members": [MATRIX_USER_ID, "@alice:mock", "@bob:mock"],
+            "unread_count": 0,
+            "fully_read_event_id": "$big100",
+        },
+        SMALL_ROOM_ID: {
+            "name": "Kleiner Raum",
+            "events": small_events,
+            "members": [MATRIX_USER_ID, "@alice:mock", "@bob:mock"],
+            "unread_count": 2,
+            "fully_read_event_id": None,
+        },
+    }
+
+
+def _sync_payload(rooms: dict[str, dict]) -> dict:
+    join: dict[str, dict] = {}
+    for room_id, room in rooms.items():
+        events = room["events"]
+        n = len(events)
+        timeline_from = max(n - 20, 0)
+        state = [
+            {
+                "type": "m.room.name",
+                "state_key": "",
+                "sender": MATRIX_USER_ID,
+                "content": {"name": room["name"]},
+            },
+            *[_member_event(member) for member in room["members"]],
+        ]
+        account = (
+            [
+                {
+                    "type": "m.fully_read",
+                    "content": {"event_id": room["fully_read_event_id"]},
+                }
+            ]
+            if room["fully_read_event_id"]
+            else []
+        )
+        join[room_id] = {
+            "state": {"events": state},
+            "timeline": {
+                "events": events[timeline_from:],
+                "prev_batch": f"t{timeline_from}",
+                "limited": False,
+            },
+            "unread_notifications": {"notification_count": room["unread_count"]},
+            "account_data": {"events": account},
+        }
+    return {"next_batch": "s1", "rooms": {"join": join}}
+
+
 class MockIservHandler(BaseHTTPRequestHandler):
     server_version = "MockIServ/1.0"
     protocol_version = "HTTP/1.1"
@@ -404,12 +545,115 @@ class MockIservHandler(BaseHTTPRequestHandler):
         self._redirect("/iserv/auth/login")
         return False
 
+    # -- matrix messenger API -------------------------------------------------
+    def _log_request(self, method: str, parsed, query: dict) -> None:
+        server = self.server
+        log = getattr(server, "request_log", None)
+        if log is not None:
+            log.append(
+                {
+                    "method": method,
+                    "path": parsed.path,
+                    "query": parsed.query,
+                    "limit": (query.get("limit") or [None])[0],
+                }
+            )
+        delay = getattr(server, "request_delay", 0.0)
+        if delay:
+            time.sleep(delay)
+
+    def _require_bearer(self) -> bool:
+        if self.headers.get("Authorization", "") == f"Bearer {MATRIX_ACCESS_TOKEN}":
+            return True
+        self._send(
+            401,
+            json.dumps({"errcode": "M_MISSING_TOKEN", "error": "Missing access token"}).encode(),
+            "application/json",
+        )
+        return False
+
+    @staticmethod
+    def _parse_token(token) -> int | None:
+        if isinstance(token, str) and token.startswith("t") and token[1:].isdigit():
+            return int(token[1:])
+        return None
+
+    def _paginate_messages(self, room_id: str, query: dict) -> tuple[int, dict]:
+        rooms = getattr(self.server, "matrix_rooms", {})
+        room = rooms.get(room_id)
+        if room is None:
+            return 404, {"errcode": "M_NOT_FOUND", "error": "Room not found"}
+        events = room["events"]
+        n = len(events)
+        direction = (query.get("dir") or ["b"])[0]
+        try:
+            limit = int((query.get("limit") or ["10"])[0])
+        except (TypeError, ValueError):
+            return 400, {"errcode": "M_INVALID_PARAM", "error": "limit must be an integer"}
+        if limit < 1:
+            return 400, {"errcode": "M_INVALID_PARAM", "error": "limit must be >= 1"}
+        limit = min(limit, MOCK_MATRIX_MAX_LIMIT)
+        from_token = (query.get("from") or [None])[0]
+        k = n if from_token is None else self._parse_token(from_token)
+        if k is None:
+            return 400, {"errcode": "M_INVALID_PARAM", "error": "invalid from token"}
+        if direction == "b":
+            page = events[max(k - limit, 0) : k]
+            chunk = list(reversed(page))  # dir=b returns newest first
+            end = f"t{max(k - limit, 0)}"
+        else:
+            chunk = events[k : k + limit]
+            end = f"t{min(k + limit, n)}"
+        return 200, {"chunk": chunk, "start": f"t{k}", "end": end}
+
+    def _handle_matrix_get(self, path: str, query: dict) -> None:
+        if not self._require_bearer():
+            return
+        if path == "/_matrix/client/v3/sync":
+            rooms = getattr(self.server, "matrix_rooms", {})
+            self._send(200, json.dumps(_sync_payload(rooms)).encode(), "application/json")
+            return
+        m = re.fullmatch(r"/_matrix/client/v3/rooms/([^/]+)/messages", path)
+        if m:
+            status, payload = self._paginate_messages(m.group(1), query)
+            self._send(status, json.dumps(payload).encode(), "application/json")
+            return
+        m = re.fullmatch(r"/_matrix/client/v3/rooms/([^/]+)/event/([^/]+)", path)
+        if m:
+            rooms = getattr(self.server, "matrix_rooms", {})
+            room = rooms.get(m.group(1)) or {}
+            event = next(
+                (e for e in room.get("events", []) if e.get("event_id") == m.group(2)),
+                None,
+            )
+            if event is None:
+                self._send(404, b'{"errcode":"M_NOT_FOUND"}', "application/json")
+            else:
+                self._send(200, json.dumps(event).encode(), "application/json")
+            return
+        m = re.fullmatch(r"/_matrix/client/v3/rooms/([^/]+)/members", path)
+        if m:
+            rooms = getattr(self.server, "matrix_rooms", {})
+            room = rooms.get(m.group(1))
+            if room is None:
+                self._send(404, b'{"errcode":"M_NOT_FOUND"}', "application/json")
+            else:
+                chunk = [_member_event(u) for u in room["members"]]
+                self._send(200, json.dumps({"chunk": chunk}).encode(), "application/json")
+            return
+        self._send(404, b'{"errcode":"M_UNRECOGNIZED"}', "application/json")
+
     # -- routing ----------------------------------------------------------
     def do_GET(self) -> None:  # noqa: N802
         parsed = urlparse(self.path)
         path = parsed.path
         query = parse_qs(parsed.query)
         port = self.server.server_port  # type: ignore[attr-defined]
+
+        self._log_request("GET", parsed, query)
+        if path.startswith("/_matrix/"):
+            self._handle_matrix_get(path, query)
+            return
 
         if path == "/iserv/auth/login":
             target = query.get("_target_path", [_authorize_query().replace("HOST:PORT", f"{HOST}:{port}")])
@@ -497,6 +741,41 @@ class MockIservHandler(BaseHTTPRequestHandler):
         form = parse_qs(body)
         port = self.server.server_port  # type: ignore[attr-defined]
 
+        self._log_request("POST", parsed, parse_qs(parsed.query))
+
+        if parsed.path == "/iserv/messenger/authenticate":
+            if not self._authenticated():
+                self._send(401, b'{"errcode":"M_UNKNOWN","error":"not authenticated"}', "application/json")
+                return
+            self._send(
+                200,
+                json.dumps(
+                    {
+                        "access_token": MATRIX_ACCESS_TOKEN,
+                        "user_id": MATRIX_USER_ID,
+                        "home_server": MATRIX_HOME_SERVER,
+                        "device_id": "MOCKDEVICE",
+                    }
+                ).encode(),
+                "application/json",
+            )
+            return
+
+        if parsed.path == "/iserv/messenger/api/lookup/account":
+            if not self._authenticated():
+                self._send(401, b'{"errcode":"M_UNKNOWN"}', "application/json")
+                return
+            try:
+                identifiers = json.loads(body or "{}").get("identifiers", [])
+            except ValueError:
+                identifiers = []
+            accounts = {
+                uid: {"displayName": "User " + uid.split(":")[0].lstrip("@")}
+                for uid in identifiers
+            }
+            self._send(200, json.dumps({"accounts": accounts}).encode(), "application/json")
+            return
+
         if parsed.path == "/iserv/auth/login":
             user = form.get("_username", [""])[0]
             password = form.get("_password", [""])[0]
@@ -535,6 +814,11 @@ def _filter(exercises: list[dict], query: dict) -> list[dict]:
 
 def make_mock_server(port: int = 0) -> ThreadingHTTPServer:
     server = ThreadingHTTPServer((HOST, port), MockIservHandler)
+    # every incoming request is recorded here (method/path/query/limit) so
+    # live checks can count upstream requests; request_delay simulates RTT
+    server.request_log = []  # type: ignore[attr-defined]
+    server.request_delay = 0.0  # type: ignore[attr-defined]
+    server.matrix_rooms = build_matrix_rooms()  # type: ignore[attr-defined]
     return server
 
 
