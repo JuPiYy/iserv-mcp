@@ -1116,6 +1116,7 @@ class MockIservHandler(BaseHTTPRequestHandler):
             float(getattr(self.server, "latency_ms", 0.0) or 0.0) / 1000.0,
             float(getattr(self.server, "rtt_ms", 0) or 0) / 1000.0,
             float(getattr(self.server, "latency", 0.0) or 0.0),
+            float(getattr(self.server, "request_delay", 0.0) or 0.0),
         )
         if delay > 0:
             time.sleep(delay)
@@ -1514,6 +1515,7 @@ class MockIservServer(ThreadingHTTPServer):
         self.rtt_ms = 0
         self.latency = float(latency)
         self.latency_ms = max(float(latency_ms), float(latency))
+        self.request_delay = 0.0  # issue #21: per-request RTT in seconds
         self.token_epoch = 0
         self.expire_tokens = False
         self.web_expire = False
@@ -1579,6 +1581,7 @@ def make_mock_server(
     matrix_rooms: dict | None = None,
     room_count: int = 12,
     unnamed_count: int = 3,
+    request_delay: float = 0.0,
 ) -> MockIservServer:
     """Mock iServ server (web login + exercise module + Matrix client API).
 
@@ -1593,7 +1596,7 @@ def make_mock_server(
       - ``latency_ms`` / ``latency`` / ``rtt_ms``: artificial per-request RTT
       - ``token_epoch`` / ``expire_tokens`` / ``web_expire``: 401 simulation
     """
-    return MockIservServer(
+    server = MockIservServer(
         (HOST, port),
         MockIservHandler,
         num_messages=num_messages,
@@ -1604,6 +1607,9 @@ def make_mock_server(
         room_count=room_count,
         unnamed_count=unnamed_count,
     )
+    # request_delay is applied in _log_request via the attribute below
+    server.request_delay = request_delay  # type: ignore[attr-defined]
+    return server
 
 
 if __name__ == "__main__":
