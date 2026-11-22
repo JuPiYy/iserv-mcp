@@ -1806,3 +1806,237 @@ def test_homework_end_to_end_over_local_http() -> None:
         log_file.close()
         iserv.shutdown()
         iserv.server_close()
+
+
+# ---------------------------------------------------------------------------
+# Issue #22: Displayname-Cache (TTL) + gebündelte Lookups
+# (POST /iserv/messenger/api/lookup/account)
+# ---------------------------------------------------------------------------
+
+from urllib.parse import unquote  # noqa: E402
+
+
+@pytest.fixture(autouse=True)
+def _clean_displayname_cache():
+    """Modul-weiten Displayname-Cache zwischen Tests leeren."""
+    iserv_messenger_rooms.clear_displayname_cache()
+    yield
+    iserv_messenger_rooms.clear_displayname_cache()
+
+
+class _FakeLookupResponse:
+    def __init__(self, payload: dict) -> None:
+        self._payload = payload
+
+    def raise_for_status(self) -> None:
+        return None
+
+    def json(self) -> dict:
+        return self._payload
+
+
+class _FakeLookupSession:
+    """requests.Session-Ersatz: protokolliert nur das Lookup-POST."""
+
+    def __init__(self, accounts: dict[str, dict | None] | None = None) -> None:
+        # accounts: user_id -> account dict; None = Account ohne displayName
+        self.accounts = accounts or {}
+        self.post_calls: list[list[str]] = []
+
+    def post(self, url, json=None, headers=None, timeout=None):  # noqa: A002
+        assert url.endswith("/iserv/messenger/api/lookup/account")
+        identifiers = sorted((json or {}).get("identifiers", []))
+        self.post_calls.append(identifiers)
+        accounts: dict[str, dict] = {}
+        for uid in identifiers:
+            if uid in self.accounts:
+                account = self.accounts[uid]
+                if account is not None:
+                    accounts[uid] = account
+            else:
+                accounts[uid] = {"displayName": f"Name-{uid}"}
+        return _FakeLookupResponse({"accounts": accounts})
+
+
+def test_resolve_display_names_caches_results() -> None:
+    lookup = _FakeLookupSession()
+    ids = {"@a:server", "@b:server"}
+    first = iserv_messenger_rooms.resolve_display_names(lookup, "https://matrix", ids)
+    second = iserv_messenger_rooms.resolve_display_names(lookup, "https://matrix", ids)
+    assert first == {"@a:server": "Name-@a:server", "@b:server": "Name-@b:server"}
+    assert second == first
+    # Cache-Hit: kein erneuter Lookup, erster POST enthielt die gebündelten IDs
+    assert lookup.post_calls == [["@a:server", "@b:server"]]
+
+
+def test_resolve_display_names_fetches_only_missing_ids() -> None:
+    lookup = _FakeLookupSession()
+    iserv_messenger_rooms.resolve_display_names(lookup, "https://matrix", {"@a:server"})
+    result = iserv_messenger_rooms.resolve_display_names(
+        lookup, "https://matrix", {"@a:server", "@c:server"}
+    )
+    assert len(lookup.post_calls) == 2
+    assert lookup.post_calls[1] == ["@c:server"]  # nur die fehlende ID
+    assert result == {"@a:server": "Name-@a:server", "@c:server": "Name-@c:server"}
+
+
+def test_resolve_display_names_cache_is_keyed_by_base_url() -> None:
+    lookup = _FakeLookupSession()
+    iserv_messenger_rooms.resolve_display_names(lookup, "https://matrix", {"@a:server"})
+    iserv_messenger_rooms.resolve_display_names(lookup, "https://other", {"@a:server"})
+    assert len(lookup.post_calls) == 2
+
+
+def test_resolve_display_names_cache_disabled_with_ttl_zero(monkeypatch) -> None:
+    monkeypatch.setenv("ISERV_DISPLAYNAME_CACHE_TTL", "0")
+    lookup = _FakeLookupSession()
+    iserv_messenger_rooms.resolve_display_names(lookup, "https://matrix", {"@a:server"})
+    iserv_messenger_rooms.resolve_display_names(lookup, "https://matrix", {"@a:server"})
+    assert len(lookup.post_calls) == 2
+
+
+def test_resolve_display_names_cache_expires_after_ttl(monkeypatch) -> None:
+    monkeypatch.setenv("ISERV_DISPLAYNAME_CACHE_TTL", "60")
+    lookup = _FakeLookupSession()
+    iserv_messenger_rooms.resolve_display_names(lookup, "https://matrix", {"@a:server"})
+    assert len(lookup.post_calls) == 1
+    base = time.monotonic()
+
+    class _FakeTime:
+        @staticmethod
+        def monotonic() -> float:
+            return base + 120.0  # TTL abgelaufen
+
+    monkeypatch.setattr(iserv_messenger_rooms, "time", _FakeTime)
+    iserv_messenger_rooms.resolve_display_names(lookup, "https://matrix", {"@a:server"})
+    assert len(lookup.post_calls) == 2
+
+
+def test_resolve_display_names_caches_missing_displaynames_negatively() -> None:
+    lookup = _FakeLookupSession(accounts={"@x:server": None})  # kein displayName
+    ids = {"@x:server"}
+    first = iserv_messenger_rooms.resolve_display_names(lookup, "https://matrix", ids)
+    second = iserv_messenger_rooms.resolve_display_names(lookup, "https://matrix", ids)
+    assert first == {} and second == {}
+    assert lookup.post_calls == [["@x:server"]]  # negativer Cache-Hit
+
+
+def _member_event(user_id: str) -> dict[str, Any]:
+    return {
+        "type": "m.room.member",
+        "state_key": user_id,
+        "content": {"membership": "join"},
+    }
+
+
+def test_get_unread_messages_bundles_all_lookups_into_one_post(monkeypatch) -> None:
+    """2 unread-Räume (einer ungenannt, einer mit Reply) -> genau 1 Lookup-POST."""
+    e_orig = _event("$a0", NOW - timedelta(hours=3), sender="@carol:server", body="Original")
+    e1 = _event("$a1", NOW - timedelta(hours=2), sender="@alice:server", body="eins")
+    e2 = _event(
+        "$a2",
+        NOW - timedelta(hours=1),
+        sender="@bob:server",
+        body="zwei",
+        content_extra={"m.relates_to": {"m.in_reply_to": {"event_id": "$a0"}}},
+    )
+    e3 = _event("$b1", NOW - timedelta(minutes=30), sender="@alice:server", body="drei")
+    sync = {
+        "rooms": {
+            "join": {
+                "!a:server": {
+                    "unread_notifications": {"notification_count": 2},
+                    "state": {
+                        "events": [
+                            _member_event("@me:server"),
+                            _member_event("@alice:server"),
+                            _member_event("@bob:server"),
+                        ]
+                    },
+                    "timeline": {"events": [e1, e2]},
+                    "account_data": {"events": []},
+                },
+                "!b:server": _sync_room("Raum B", [e3], 1),
+            }
+        }
+    }
+    events_by_id = {"$a0": e_orig}
+    paths: list[str] = []
+
+    def fake_matrix_get(session, base_url, auth, path, **kwargs):
+        paths.append(path)
+        if path == "/_matrix/client/v3/sync":
+            return sync
+        if "/event/" in path:
+            return events_by_id[unquote(path.rsplit("/", 1)[1])]
+        if path.endswith("/members"):
+            return {"chunk": []}
+        raise AssertionError(f"unerwarteter matrix_get-Pfad: {path}")
+
+    monkeypatch.setattr(iserv_messenger_rooms, "matrix_get", fake_matrix_get)
+    lookup = _FakeLookupSession()
+    auth = {"user_id": "@me:server"}
+
+    rooms = iserv_messenger_rooms.get_unread_messages(
+        lookup, auth, "https://matrix", now=NOW
+    )
+
+    # genau EIN gebündelter Lookup-POST mit der vereinten ID-Menge
+    assert lookup.post_calls == [["@alice:server", "@bob:server", "@carol:server"]]
+    assert [r["room_id"] for r in rooms] == ["!b:server", "!a:server"]
+    room_b, room_a = rooms
+    assert room_b["room_name"] == "Raum B"
+    assert room_b["messages"][0]["sender"] == "Name-@alice:server"
+    assert room_a["room_name"] == "Name-@alice:server, Name-@bob:server"
+    assert {m["sender"] for m in room_a["messages"]} == {
+        "Name-@alice:server",
+        "Name-@bob:server",
+    }
+    reply = next(m for m in room_a["messages"] if m["body"] == "zwei")["reply_to"]
+    assert reply["event_id"] == "$a0"
+    assert reply["sender"] == "Name-@carol:server"
+    assert reply["body"] == "Original"
+
+    # wiederholter Aufruf: Cache-Hit, kein erneuter Lookup, gleiches Ergebnis
+    rooms2 = iserv_messenger_rooms.get_unread_messages(
+        lookup, auth, "https://matrix", now=NOW
+    )
+    assert lookup.post_calls == [["@alice:server", "@bob:server", "@carol:server"]]
+    assert rooms2 == rooms
+
+
+def test_get_last_messages_bundles_sender_and_reply_lookup_into_one_post(
+    monkeypatch,
+) -> None:
+    parent = _event("$p", NOW - timedelta(hours=2), sender="@carol:server", body="Original")
+    child = _event(
+        "$c",
+        NOW - timedelta(hours=1),
+        sender="@alice:server",
+        body="Antwort",
+        content_extra={"m.relates_to": {"m.in_reply_to": {"event_id": "$p"}}},
+    )
+    chunks = [{"chunk": [child, parent], "end": None}]
+    paths: list[str] = []
+
+    def fake_matrix_get(session, base_url, auth, path, **kwargs):
+        paths.append(path)
+        if "/event/" in path:
+            return parent
+        index = sum(1 for p in paths if p.endswith("/messages")) - 1
+        return chunks[index] if index < len(chunks) else {"chunk": [], "end": None}
+
+    monkeypatch.setattr(iserv_messenger_rooms, "matrix_get", fake_matrix_get)
+    lookup = _FakeLookupSession()
+
+    messages = iserv_messenger_rooms.get_last_messages(
+        lookup, {}, "https://matrix", ("Raum", "!r:server"), now=NOW
+    )
+
+    # Sender + Reply-Absender in EINEM Lookup-POST gebündelt
+    assert lookup.post_calls == [["@alice:server", "@carol:server"]]
+    by_body = {m["body"]: m for m in messages}
+    assert by_body["Antwort"]["sender"] == "Name-@alice:server"
+    assert by_body["Antwort"]["reply_to"]["sender"] == "Name-@carol:server"
+    assert by_body["Antwort"]["reply_to"]["event_id"] == "$p"
+    assert by_body["Original"]["event_id"] == "$p"

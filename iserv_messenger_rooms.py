@@ -4,7 +4,10 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
 import json
+import os
 import re
+import threading
+import time
 from urllib.parse import quote, urljoin, urlparse
 
 import requests
@@ -14,6 +17,79 @@ import requests
 # caller passes neither an explicit "since" nor "until" parameter.
 # 0 (or a negative value) disables the default window.
 DEFAULT_MESSAGE_WINDOW_HOURS = 24.0
+
+
+# ---------------------------------------------------------------------------
+# Displayname cache (performance: Issue #22)
+#
+# POST /iserv/messenger/api/lookup/account is comparatively expensive, so
+# resolved user_id -> displayName pairs are cached per process with a short
+# TTL. The TTL (seconds) can be configured via the environment variable
+# ISERV_DISPLAYNAME_CACHE_TTL (default: 300; a value <= 0 disables the
+# cache). Accounts without a displayName are cached as None (negative
+# caching) so repeated lookups for them do not hit the upstream again.
+# ---------------------------------------------------------------------------
+
+DEFAULT_DISPLAYNAME_CACHE_TTL_SECONDS = 300.0
+DISPLAYNAME_CACHE_MAX_ENTRIES = 10_000
+
+# (base_url, user_id) -> (expires_at_monotonic, display_name | None)
+_displayname_cache: dict[tuple[str, str], tuple[float, str | None]] = {}
+_displayname_cache_lock = threading.Lock()
+# Single-flight lock: at most one lookup POST in flight per process.
+_displayname_lookup_lock = threading.Lock()
+
+
+def displayname_cache_ttl() -> float:
+    """TTL of the displayname cache in seconds (env-overridable)."""
+    raw = os.environ.get("ISERV_DISPLAYNAME_CACHE_TTL")
+    if raw is None or not raw.strip():
+        return DEFAULT_DISPLAYNAME_CACHE_TTL_SECONDS
+    try:
+        return float(raw)
+    except (TypeError, ValueError):
+        return DEFAULT_DISPLAYNAME_CACHE_TTL_SECONDS
+
+
+def clear_displayname_cache() -> None:
+    """Drop all cached displayname entries (used by tests)."""
+    with _displayname_cache_lock:
+        _displayname_cache.clear()
+
+
+def _cached_display_names(
+    base_url: str, user_ids: set[str]
+) -> tuple[dict[str, str], set[str]]:
+    """Split user_ids into (cached positive names, ids needing a lookup)."""
+    now = time.monotonic()
+    cached: dict[str, str] = {}
+    missing: set[str] = set()
+    with _displayname_cache_lock:
+        for user_id in user_ids:
+            entry = _displayname_cache.get((base_url, user_id))
+            if entry is None or now >= entry[0]:
+                missing.add(user_id)
+            elif entry[1] is not None:
+                cached[user_id] = entry[1]
+    return cached, missing
+
+
+def _store_display_names(base_url: str, names: dict[str, str | None]) -> None:
+    """Store lookup results (a value of None = account has no displayName)."""
+    ttl = displayname_cache_ttl()
+    if ttl <= 0 or not names:
+        return
+    expires_at = time.monotonic() + ttl
+    with _displayname_cache_lock:
+        if len(_displayname_cache) + len(names) > DISPLAYNAME_CACHE_MAX_ENTRIES:
+            # evict expired entries first; if still too large, start fresh
+            now = time.monotonic()
+            for key in [k for k, (exp, _) in _displayname_cache.items() if now >= exp]:
+                del _displayname_cache[key]
+            if len(_displayname_cache) + len(names) > DISPLAYNAME_CACHE_MAX_ENTRIES:
+                _displayname_cache.clear()
+        for user_id, name in names.items():
+            _displayname_cache[(base_url, user_id)] = (expires_at, name)
 
 
 def format_utc_timestamp(value: datetime) -> str:
@@ -168,21 +244,42 @@ def resolve_display_names(
     base_url: str,
     user_ids: set[str],
 ) -> dict[str, str]:
+    """Resolve user_ids to display names with ONE batched lookup POST.
+
+    Results are cached per process with a short TTL
+    (ISERV_DISPLAYNAME_CACHE_TTL, default 300 s): repeated calls with the
+    same user_ids do not trigger another upstream request (cache hit).
+    Only accounts that actually have a displayName are returned; callers
+    fall back to the raw user_id for the rest (unchanged behaviour).
+    """
     if not user_ids:
         return {}
-    response = session.post(
-        urljoin(base_url, "/iserv/messenger/api/lookup/account"),
-        json={"identifiers": sorted(user_ids)},
-        headers={"Origin": base_url, "Accept": "application/json"},
-        timeout=30,
-    )
-    response.raise_for_status()
-    accounts = response.json().get("accounts", {})
-    return {
-        user_id: account["displayName"]
-        for user_id, account in accounts.items()
-        if isinstance(account, dict) and account.get("displayName")
-    }
+    cached, missing = _cached_display_names(base_url, set(user_ids))
+    if missing:
+        # single-flight: at most one lookup POST in flight per process
+        with _displayname_lookup_lock:
+            still_cached, missing = _cached_display_names(base_url, missing)
+            cached.update(still_cached)
+            if missing:
+                response = session.post(
+                    urljoin(base_url, "/iserv/messenger/api/lookup/account"),
+                    json={"identifiers": sorted(missing)},
+                    headers={"Origin": base_url, "Accept": "application/json"},
+                    timeout=30,
+                )
+                response.raise_for_status()
+                accounts = response.json().get("accounts", {})
+                resolved = {
+                    user_id: account["displayName"]
+                    for user_id, account in accounts.items()
+                    if isinstance(account, dict) and account.get("displayName")
+                }
+                _store_display_names(
+                    base_url,
+                    {user_id: resolved.get(user_id) for user_id in missing},
+                )
+                cached.update(resolved)
+    return {user_id: name for user_id, name in cached.items() if user_id in user_ids}
 
 
 def explicit_room_name(room_data: dict) -> str | None:
@@ -429,18 +526,28 @@ def message_from_event(
     return message
 
 
-def resolve_replies(
-    session: requests.Session,
-    matrix_base_url: str,
-    auth: dict[str, str],
-    messages: list[dict],
-    room: tuple[str, str],
-) -> None:
-    reply_ids = {
+def collect_reply_ids(messages: list[dict]) -> set[str]:
+    """Collect the event_ids referenced by reply_to of the given messages."""
+    return {
         message["reply_to"]["event_id"]
         for message in messages
         if message.get("reply_to", {}).get("event_id")
     }
+
+
+def fetch_reply_events(
+    session: requests.Session,
+    matrix_base_url: str,
+    auth: dict[str, str],
+    reply_ids: set[str],
+    room_id: str,
+) -> tuple[dict[str, dict], set[str]]:
+    """Fetch referenced reply events (one GET per event).
+
+    Events that cannot be fetched are skipped (unchanged behaviour).
+    Returns (resolved event_id -> event, sender ids of the reply events) so
+    callers can bundle all sender ids into a single displayname lookup.
+    """
     resolved: dict[str, dict] = {}
     sender_ids: set[str] = set()
     for event_id in reply_ids:
@@ -449,7 +556,7 @@ def resolve_replies(
                 session,
                 matrix_base_url,
                 auth,
-                f"/_matrix/client/v3/rooms/{quote(room[1], safe='')}/event/"
+                f"/_matrix/client/v3/rooms/{quote(room_id, safe='')}/event/"
                 f"{quote(event_id, safe='')}",
             )
         except requests.RequestException:
@@ -458,7 +565,15 @@ def resolve_replies(
         if sender:
             sender_ids.add(sender)
         resolved[event_id] = event
-    display_names = resolve_display_names(session, matrix_base_url, sender_ids)
+    return resolved, sender_ids
+
+
+def apply_resolved_replies(
+    messages: list[dict],
+    resolved: dict[str, dict],
+    display_names: dict[str, str],
+) -> None:
+    """Replace reply_to references of the given messages with the parsed event."""
     for message in messages:
         reply = message.get("reply_to")
         event = resolved.get(reply.get("event_id")) if reply else None
@@ -469,6 +584,22 @@ def resolve_replies(
         )
         if parsed:
             message["reply_to"] = parsed
+
+
+def resolve_replies(
+    session: requests.Session,
+    matrix_base_url: str,
+    auth: dict[str, str],
+    messages: list[dict],
+    room: tuple[str, str],
+) -> None:
+    """Resolve the reply_to references of the given messages in place."""
+    reply_ids = collect_reply_ids(messages)
+    resolved, sender_ids = fetch_reply_events(
+        session, matrix_base_url, auth, reply_ids, room[1]
+    )
+    display_names = resolve_display_names(session, matrix_base_url, sender_ids)
+    apply_resolved_replies(messages, resolved, display_names)
 
 
 def _mark_referenced_event_ids(messages: list[tuple[str | None, dict]]) -> None:
@@ -568,19 +699,21 @@ def get_last_messages(
             break
         pagination_token = next_token
     _mark_referenced_event_ids(messages)
-    display_names = resolve_display_names(session, matrix_base_url, sender_ids)
+    room_messages = [message for _, message in messages]
+    # Bundle message senders and reply senders into ONE displayname lookup
+    # (the cache makes repeated ids across calls free, see Issue #22).
+    resolved_replies, reply_sender_ids = fetch_reply_events(
+        session, matrix_base_url, auth, collect_reply_ids(room_messages), room[1]
+    )
+    display_names = resolve_display_names(
+        session, matrix_base_url, sender_ids | reply_sender_ids
+    )
     for _, message in messages:
         message["sender"] = display_names.get(message["sender"], message["sender"])
-    resolve_replies(
-        session,
-        matrix_base_url,
-        auth,
-        [message for _, message in messages],
-        room,
-    )
+    apply_resolved_replies(room_messages, resolved_replies, display_names)
 
     return sorted(
-        (message for _, message in messages),
+        room_messages,
         key=lambda message: message["sent_at"] or "",
         reverse=True,
     )
@@ -627,23 +760,24 @@ def get_unread_messages(
             ),
         },
     )
-    rooms: list[dict] = []
+    # Phase 1: parse all rooms and collect every user_id that needs a
+    # displayname lookup (room members, message senders, reply senders), so
+    # that a SINGLE batched lookup POST is enough for all rooms (O(1)
+    # instead of O(rooms), see Issue #22).
+    pending: list[dict] = []
+    lookup_ids: set[str] = set()
     for room_id, room_data in data.get("rooms", {}).get("join", {}).items():
         count = room_data.get("unread_notifications", {}).get("notification_count", 0)
         if not count:
             continue
         name = explicit_room_name(room_data)
+        member_ids: set[str] | None = None
         if not name:
             member_ids = room_member_ids(room_data, auth["user_id"])
             member_ids = member_ids or fetch_room_member_ids(
                 session, matrix_base_url, auth, room_id
             )
-            names = resolve_display_names(session, matrix_base_url, member_ids)
-            name = ", ".join(
-                names.get(member_id, member_id)
-                for member_id in sorted(member_ids)
-            ) or room_id
-        room = (name, room_id)
+            lookup_ids.update(member_ids)
         events = room_data.get("timeline", {}).get("events", [])
 
         marker = fully_read_event_id(room_data)
@@ -676,13 +810,45 @@ def get_unread_messages(
         if not messages:
             continue
         _mark_referenced_event_ids(messages)
-        display_names = resolve_display_names(session, matrix_base_url, sender_ids)
-        for _, message in messages:
+        room_messages = [message for _, message in messages]
+        resolved_replies, reply_sender_ids = fetch_reply_events(
+            session, matrix_base_url, auth, collect_reply_ids(room_messages), room_id
+        )
+        lookup_ids.update(sender_ids)
+        lookup_ids.update(reply_sender_ids)
+        pending.append(
+            {
+                "room_id": room_id,
+                "name": name,
+                "member_ids": member_ids,
+                "messages": messages,
+                "resolved_replies": resolved_replies,
+            }
+        )
+
+    # ONE batched lookup for all rooms (Issue #22); repeated calls within
+    # the TTL are served from the cache without any upstream request.
+    display_names = resolve_display_names(session, matrix_base_url, lookup_ids)
+
+    # Phase 2: build room names, apply display names, resolve replies.
+    rooms: list[dict] = []
+    for entry in pending:
+        room_id = entry["room_id"]
+        name = entry["name"]
+        if not name:
+            member_ids = entry["member_ids"] or set()
+            name = ", ".join(
+                display_names.get(member_id, member_id)
+                for member_id in sorted(member_ids)
+            ) or room_id
+        room_messages = [message for _, message in entry["messages"]]
+        for _, message in entry["messages"]:
             message["sender"] = display_names.get(
                 message["sender"], message["sender"]
             )
-        room_messages = [message for _, message in messages]
-        resolve_replies(session, matrix_base_url, auth, room_messages, room)
+        apply_resolved_replies(
+            room_messages, entry["resolved_replies"], display_names
+        )
         rooms.append(
             {
                 "room_id": room_id,
