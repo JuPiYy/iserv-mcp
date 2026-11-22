@@ -877,6 +877,145 @@ def _authorize_query() -> str:
     )
 
 
+# Matrix messenger fixtures ---------------------------------------------------
+# Synthetic Matrix rooms + endpoints emulating the messenger backend that the
+# MCP server talks to via /_matrix/client/v3/* (bearer token) and
+# /iserv/messenger/* (web session). Used by the live checks to count upstream
+# requests (server.request_log) and to simulate RTT (server.request_delay).
+
+MATRIX_ACCESS_TOKEN = "mock-matrix-access-token"
+MATRIX_USER_ID = "@mockuser:mock"
+MATRIX_HOME_SERVER = "mock"
+# Generous server-side cap for the "limit" param of /messages (Synapse does
+# not cap below this either); the requested raw value is kept in the log.
+MOCK_MATRIX_MAX_LIMIT = 10000
+
+BIG_ROOM_ID = "!big:mock"
+SMALL_ROOM_ID = "!small:mock"
+BIG_ROOM_MESSAGE_COUNT = 5000
+BIG_ROOM_SPAN_MS = 30 * 24 * 3600 * 1000  # 30 days
+
+
+def _matrix_message_event(
+    event_id: str,
+    ts_ms: int,
+    sender: str,
+    body: str,
+    content_extra: dict | None = None,
+) -> dict:
+    content = {"msgtype": "m.text", "body": body}
+    if content_extra:
+        content.update(content_extra)
+    return {
+        "type": "m.room.message",
+        "event_id": event_id,
+        "sender": sender,
+        "origin_server_ts": ts_ms,
+        "content": content,
+    }
+
+
+def _member_event23(user_id: str) -> dict:
+    return {
+        "type": "m.room.member",
+        "state_key": user_id,
+        "sender": user_id,
+        "content": {"membership": "join", "displayname": user_id.split(":")[0].lstrip("@")},
+    }
+
+
+def build_matrix_rooms23(now_ms: int | None = None) -> dict[str, dict]:
+    """Synthetic rooms (issue #23): one big room (5000 messages over 30 days,
+    newest = now) and one small room (3 recent messages incl. one reply).
+
+    Events are stored oldest-first. Pagination tokens are index-based:
+    "t{i}" denotes the boundary right before event i, so dir=b&from=t{k}
+    returns the events with index < k (newest first), like Synapse.
+    """
+    now_ms = int(now_ms if now_ms is not None else time.time() * 1000)
+    step = BIG_ROOM_SPAN_MS // BIG_ROOM_MESSAGE_COUNT
+    big_events = [
+        _matrix_message_event(
+            f"$big{i}",
+            now_ms - (BIG_ROOM_MESSAGE_COUNT - 1 - i) * step,
+            "@alice:mock" if i % 2 == 0 else "@bob:mock",
+            f"Nachricht {i} im großen Raum",
+        )
+        for i in range(BIG_ROOM_MESSAGE_COUNT)
+    ]
+    small_bodies = [
+        "Hallo im kleinen Raum",
+        "> <@alice:mock> Hallo im kleinen Raum\n\nAntwort darauf",
+        "Zweite Nachricht",
+    ]
+    small_events = [
+        _matrix_message_event(
+            f"$small{i}",
+            now_ms - (3 - i) * 3600 * 1000,
+            "@bob:mock" if i == 1 else "@alice:mock",
+            small_bodies[i],
+            {"m.relates_to": {"m.in_reply_to": {"event_id": "$small0"}}}
+            if i == 1
+            else None,
+        )
+        for i in range(3)
+    ]
+    return {
+        BIG_ROOM_ID: {
+            "name": "Großer Raum",
+            "events": big_events,
+            "members": [MATRIX_USER_ID, "@alice:mock", "@bob:mock"],
+            "unread_count": 0,
+            "fully_read_event_id": "$big100",
+        },
+        SMALL_ROOM_ID: {
+            "name": "Kleiner Raum",
+            "events": small_events,
+            "members": [MATRIX_USER_ID, "@alice:mock", "@bob:mock"],
+            "unread_count": 2,
+            "fully_read_event_id": None,
+        },
+    }
+
+
+def _sync_payload(rooms: dict[str, dict]) -> dict:
+    join: dict[str, dict] = {}
+    for room_id, room in rooms.items():
+        events = room["events"]
+        n = len(events)
+        timeline_from = max(n - 20, 0)
+        state = [
+            {
+                "type": "m.room.name",
+                "state_key": "",
+                "sender": MATRIX_USER_ID,
+                "content": {"name": room["name"]},
+            },
+            *[_member_event23(member) for member in room["members"]],
+        ]
+        account = (
+            [
+                {
+                    "type": "m.fully_read",
+                    "content": {"event_id": room["fully_read_event_id"]},
+                }
+            ]
+            if room["fully_read_event_id"]
+            else []
+        )
+        join[room_id] = {
+            "state": {"events": state},
+            "timeline": {
+                "events": events[timeline_from:],
+                "prev_batch": f"t{timeline_from}",
+                "limited": False,
+            },
+            "unread_notifications": {"notification_count": room["unread_count"]},
+            "account_data": {"events": account},
+        }
+    return {"next_batch": "s1", "rooms": {"join": join}}
+
+
 class MockIservHandler(BaseHTTPRequestHandler):
     server_version = "MockIServ/1.0"
     protocol_version = "HTTP/1.1"
@@ -921,14 +1060,8 @@ class MockIservHandler(BaseHTTPRequestHandler):
         return any(cookies.get(n) for n in ("IServSession", "IServSAT", "IServSATId"))
 
     def _require_auth(self) -> bool:
-        # Matrix client API is authorized by the Bearer access token (the web
-        # session cookies are scoped to Path=/iserv and not sent here)
-        if urlparse(self.path).path.startswith("/_matrix/"):
-            if self.headers.get("Authorization", "") == f"Bearer {MOCK_ACCESS_TOKEN}":
-                return True
-            self._send(401, b'{"errcode":"M_UNKNOWN_TOKEN","error":"bad token"}',
-                       "application/json")
-            return False
+        # web session cookies (Path=/iserv); matrix endpoints are routed
+        # earlier in do_GET and authenticate via Bearer token instead
         if self._authenticated():
             return True
         if getattr(self.server, "web_expire", False):
@@ -1402,6 +1535,15 @@ class MockIservServer(ThreadingHTTPServer):
             for room_id, room_data in _matrix_rooms().items():
                 if room_id not in self.matrix_rooms:
                     self.matrix_rooms[room_id] = _spec_from_sync_room(room_id, room_data)
+            # issue #23: big room (5000 msgs) + small room for pagination
+            for room_id, room in build_matrix_rooms23().items():
+                if room_id not in self.matrix_rooms:
+                    self.matrix_rooms[room_id] = {
+                        "name": room["name"],
+                        "members": room["members"],
+                        "events": room["events"],
+                        "unread": room.get("unread_count", 0),
+                    }
         # optional explicit /sync payload override (issue #19)
         self.matrix_sync = None
 
