@@ -395,7 +395,14 @@ def make_matrix_events(
         for i in range(num_replies)
     }
     reply_indices.add(num_messages - 1)  # newest message is always a reply
-    ghost_indices = {5 + 7 * i for i in range(ghost_replies)} & reply_indices
+    ghost_indices = set()
+    if ghost_replies > 0 and reply_indices:
+        # some replies point to an event id that exists nowhere (the /event/
+        # endpoint answers 404 for it) to exercise the fetch-fallback path
+        ghost_indices = {
+            sorted(reply_indices)[i % len(reply_indices)]
+            for i in range(ghost_replies)
+        }
     events: list[dict] = []
     for i in range(num_messages):
         sender = MOCK_SENDERS[i % len(MOCK_SENDERS)]
@@ -488,6 +495,11 @@ class MockIservHandler(BaseHTTPRequestHandler):
             return True
         self._redirect("/iserv/auth/login")
         return False
+
+    def _matrix_authorized(self) -> bool:
+        """Matrix client API endpoints authenticate via Bearer token (the web
+        session cookies have Path=/iserv and are not sent to /_matrix/...)."""
+        return self.headers.get("Authorization", "") == f"Bearer {MOCK_ACCESS_TOKEN}"
 
     def _log_request(self, method: str, parsed) -> None:
         """Append every request to the server's request log (thread-safe) and
@@ -621,24 +633,31 @@ class MockIservHandler(BaseHTTPRequestHandler):
             self._redirect(_authorize_query().replace("HOST:PORT", f"{HOST}:{port}"))
             return
 
-        if not self._require_auth():
+        # -- Matrix client API (mock): Bearer-token auth, BEFORE the cookie
+        #    check (web cookies have Path=/iserv and are not sent here) --
+        if path.startswith("/_matrix/"):
+            if not self._matrix_authorized():
+                self._send_json(401, {"errcode": "M_UNKNOWN_TOKEN", "error": "Invalid access token"})
+                return
+            if path == "/_matrix/client/v3/sync":
+                self._matrix_sync(query)
+                return
+            m = re.fullmatch(r"/_matrix/client/v3/rooms/([^/]+)/messages", path)
+            if m:
+                self._matrix_messages(unquote(m.group(1)), query)
+                return
+            m = re.fullmatch(r"/_matrix/client/v3/rooms/([^/]+)/event/([^/]+)", path)
+            if m:
+                self._matrix_event(unquote(m.group(1)), unquote(m.group(2)))
+                return
+            m = re.fullmatch(r"/_matrix/client/v3/rooms/([^/]+)/members", path)
+            if m:
+                self._matrix_members(unquote(m.group(1)), query)
+                return
+            self._send_json(404, {"errcode": "M_UNRECOGNIZED", "error": "Unknown matrix endpoint"})
             return
 
-        # -- Matrix client API (mock) --
-        if path == "/_matrix/client/v3/sync":
-            self._matrix_sync(query)
-            return
-        m = re.fullmatch(r"/_matrix/client/v3/rooms/([^/]+)/messages", path)
-        if m:
-            self._matrix_messages(unquote(m.group(1)), query)
-            return
-        m = re.fullmatch(r"/_matrix/client/v3/rooms/([^/]+)/event/([^/]+)", path)
-        if m:
-            self._matrix_event(unquote(m.group(1)), unquote(m.group(2)))
-            return
-        m = re.fullmatch(r"/_matrix/client/v3/rooms/([^/]+)/members", path)
-        if m:
-            self._matrix_members(unquote(m.group(1)), query)
+        if not self._require_auth():
             return
 
         if path == "/iserv/":
