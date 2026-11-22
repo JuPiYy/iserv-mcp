@@ -13,6 +13,8 @@ from urllib.parse import quote, urljoin, urlparse
 
 import requests
 
+import iserv_http
+
 
 # Default time window (in hours) applied by the messenger tools when the
 # caller passes neither an explicit "since" nor "until" parameter.
@@ -185,18 +187,18 @@ def normalize_host(value: str) -> str:
 def login(session: requests.Session, base_url: str, username: str, password: str) -> None:
     login_url = urljoin(base_url, "/iserv/auth/login")
     home_url = urljoin(base_url, "/iserv/")
-    session.get(login_url, timeout=20)
-    response = session.post(
+    iserv_http.get(session, login_url)
+    response = iserv_http.post(
+        session,
         login_url,
         data={"_username": username, "_password": password},
         allow_redirects=True,
-        timeout=20,
     )
     response.raise_for_status()
     if "Anmeldung fehlgeschlagen" in response.text:
         raise RuntimeError("Anmeldung fehlgeschlagen. Benutzername oder Passwort prüfen.")
 
-    home = session.get(home_url, allow_redirects=True, timeout=20)
+    home = iserv_http.get(session, home_url, allow_redirects=True)
     home.raise_for_status()
     if "Anmeldung fehlgeschlagen" in home.text:
         raise RuntimeError("Die iServ-Sitzung wurde nicht authentifiziert.")
@@ -204,7 +206,7 @@ def login(session: requests.Session, base_url: str, username: str, password: str
     refresh = re.search(r"url=([^\"'\s>]+)", home.text, re.IGNORECASE)
     if refresh:
         redirect_url = urljoin(home.url, refresh.group(1).replace("&amp;", "&"))
-        redirected = session.get(redirect_url, allow_redirects=True, timeout=20)
+        redirected = iserv_http.get(session, redirect_url, allow_redirects=True)
         redirected.raise_for_status()
 
     if not any(
@@ -220,10 +222,10 @@ def login(session: requests.Session, base_url: str, username: str, password: str
 def authenticate_messenger(
     session: requests.Session, base_url: str
 ) -> dict[str, str]:
-    response = session.post(
+    response = iserv_http.post(
+        session,
         urljoin(base_url, "/iserv/messenger/authenticate"),
         headers={"Origin": base_url},
-        timeout=20,
     )
     response.raise_for_status()
     data = response.json()
@@ -249,10 +251,10 @@ def matrix_get(
     path: str,
     **kwargs: object,
 ) -> dict:
-    response = session.get(
+    response = iserv_http.get(
+        session,
         urljoin(matrix_base_url, path),
         headers=matrix_headers(auth),
-        timeout=30,
         **kwargs,
     )
     response.raise_for_status()
@@ -281,11 +283,11 @@ def resolve_display_names(
             still_cached, missing = _cached_display_names(base_url, missing)
             cached.update(still_cached)
             if missing:
-                response = session.post(
+                response = iserv_http.post(
+                    session,
                     urljoin(base_url, "/iserv/messenger/api/lookup/account"),
                     json={"identifiers": sorted(missing)},
                     headers={"Origin": base_url, "Accept": "application/json"},
-                    timeout=30,
                 )
                 response.raise_for_status()
                 accounts = response.json().get("accounts", {})
@@ -380,12 +382,19 @@ def named_rooms(
 ) -> list[tuple[str, str]]:
     joined = data.get("rooms", {}).get("join", {})
     member_ids_by_room: dict[str, set[str]] = {}
+    # Independent member fetches (one per unnamed room) run on a bounded
+    # thread pool instead of sequentially (issue #24).
+    rooms_needing_fetch: list[str] = []
     for room_id, room_data in joined.items():
         member_ids = room_member_ids(room_data, auth["user_id"])
-        if not explicit_room_name(room_data):
-            member_ids = member_ids or fetch_room_member_ids(
-                session, matrix_base_url, auth, room_id
-            )
+        if not explicit_room_name(room_data) and not member_ids:
+            rooms_needing_fetch.append(room_id)
+        member_ids_by_room[room_id] = member_ids
+    fetched = iserv_http.run_parallel(
+        lambda room_id: fetch_room_member_ids(session, matrix_base_url, auth, room_id),
+        rooms_needing_fetch,
+    )
+    for room_id, member_ids in zip(rooms_needing_fetch, fetched):
         member_ids_by_room[room_id] = member_ids
     all_member_ids = {
         member_id for member_ids in member_ids_by_room.values() for member_id in member_ids
@@ -601,15 +610,18 @@ def fetch_reply_events(
         except requests.RequestException:
             return event_id, None
 
-    workers = min(REPLY_FETCH_MAX_WORKERS, len(ids))
-    with ThreadPoolExecutor(max_workers=workers) as pool:
-        for event_id, event in pool.map(_fetch, ids):
-            if event is None:
-                continue
-            sender = event.get("sender")
-            if sender:
-                sender_ids.add(sender)
-            resolved[event_id] = event
+    # Independent reply-event fetches run on a bounded thread pool via
+    # iserv_http.run_parallel (issue #24 transport) with the issue #18 bound
+    # REPLY_FETCH_MAX_WORKERS; pool.map preserves the input order.
+    for event_id, event in iserv_http.run_parallel(
+        _fetch, ids, max_workers=REPLY_FETCH_MAX_WORKERS
+    ):
+        if event is None:
+            continue
+        sender = event.get("sender")
+        if sender:
+            sender_ids.add(sender)
+        resolved[event_id] = event
     return resolved, sender_ids
 
 

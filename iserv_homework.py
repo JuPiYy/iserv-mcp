@@ -32,6 +32,7 @@ from urllib.parse import urljoin, urlparse
 
 import requests
 
+import iserv_http
 from iserv_messenger_rooms import format_utc_timestamp, parse_iso8601
 
 
@@ -445,16 +446,20 @@ def fetch_exercise_list(
     *,
     search: str | None = None,
     tag_id: str | None = None,
-    timeout: float = 30,
+    timeout: float | tuple[float, float] | None = None,
 ) -> tuple[list[dict], dict[str, str]]:
-    """Fetch one list page; returns (entries, tag_options)."""
+    """Fetch one list page; returns (entries, tag_options).
+
+    ``timeout=None`` uses the shared (connect, read) default from
+    ``iserv_http`` (with retry/backoff for transient failures).
+    """
     params: dict[str, str] = {}
     if search:
         params["filter[search]"] = search
     if tag_id:
         params["filter[tag][]"] = tag_id
-    response = session.get(
-        urljoin(base_url, list_path), params=params or None, timeout=timeout
+    response = iserv_http.get(
+        session, urljoin(base_url, list_path), params=params or None, timeout=timeout
     )
     response.raise_for_status()
     return parse_exercise_list(response.text)
@@ -465,10 +470,12 @@ def fetch_exercise_detail(
     base_url: str,
     detail_path: str,
     *,
-    timeout: float = 30,
+    timeout: float | tuple[float, float] | None = None,
 ) -> dict:
     """Fetch one detail page (path like /iserv/exercise/.../show/{id})."""
-    response = session.get(urljoin(base_url, detail_path), timeout=timeout)
+    response = iserv_http.get(
+        session, urljoin(base_url, detail_path), timeout=timeout
+    )
     response.raise_for_status()
     return parse_exercise_detail(response.text)
 
