@@ -22,7 +22,9 @@ the server binds to 127.0.0.1.
 from __future__ import annotations
 
 import html
+import json
 import re
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
@@ -179,6 +181,133 @@ DETAILS = {
         "submission": "Sie hatten Ihre Abgabe als erledigt markiert.",
     },
 }
+
+
+# Messenger / Matrix mock --------------------------------------------------
+# Synthetic Matrix data so the messenger tools (context, list_rooms,
+# messages, unread_messages, download_media) can run against this mock.
+# Timestamps are computed per request so the default 24h window always
+# contains the messages.
+
+MOCK_USER_ID = "@mockuser:mock-server"
+MOCK_HOME_SERVER = "mock-server"
+DISPLAY_NAMES = {
+    MOCK_USER_ID: "Mockuser",
+    "@teacher:mock-server": "Lehrer Test",
+}
+MEDIA_CONTENT = b"MOCK-MEDIA-CONTENT"
+MEDIA_MXC = "mxc://mock-server/mockmedia1"
+
+
+def _now_ms() -> int:
+    return int(time.time() * 1000)
+
+
+def _msg(event_id: str, sender: str, body: str, minutes_ago: float, **extra) -> dict:
+    content = {"msgtype": "m.text", "body": body}
+    content.update(extra)
+    return {
+        "type": "m.room.message",
+        "event_id": event_id,
+        "sender": sender,
+        "origin_server_ts": _now_ms() - int(minutes_ago * 60_000),
+        "content": content,
+    }
+
+
+def _mock_rooms() -> dict[str, dict]:
+    return {
+        "!alpha:mock-server": {
+            "name": "Alpha",
+            "members": [MOCK_USER_ID, "@teacher:mock-server"],
+            "messages": [
+                _msg("$a3", "@teacher:mock-server", "Datei angehängt", 10,
+                     msgtype="m.image", url=MEDIA_MXC, filename="mock.bin",
+                     info={"mimetype": "application/octet-stream", "size": len(MEDIA_CONTENT)}),
+                _msg("$a2", "@teacher:mock-server", "Zweite Nachricht", 30),
+                _msg("$a1", MOCK_USER_ID, "Erste Nachricht", 90),
+            ],
+        },
+        "!beta:mock-server": {
+            "name": "Beta",
+            "members": [MOCK_USER_ID, "@teacher:mock-server"],
+            "messages": [
+                _msg("$b1", "@teacher:mock-server", "Nur in Beta", 45),
+            ],
+            "unread": 0,
+        },
+    }
+
+
+def _member_event(room_id: str, user_id: str) -> dict:
+    return {
+        "type": "m.room.member",
+        "state_key": user_id,
+        "event_id": f"$member-{room_id}-{user_id}",
+        "sender": user_id,
+        "origin_server_ts": _now_ms(),
+        "content": {"membership": "join"},
+    }
+
+
+def sync_payload() -> dict:
+    join = {}
+    for room_id, room in _mock_rooms().items():
+        events = sorted(
+            room["messages"], key=lambda e: e["origin_server_ts"], reverse=True
+        )
+        oldest = events[-1]["event_id"] if events else ""
+        join[room_id] = {
+            "state": {
+                "events": [
+                    {
+                        "type": "m.room.name",
+                        "state_key": "",
+                        "event_id": f"$name-{room_id}",
+                        "sender": MOCK_USER_ID,
+                        "origin_server_ts": _now_ms(),
+                        "content": {"name": room["name"]},
+                    },
+                    *[_member_event(room_id, uid) for uid in room["members"]],
+                ]
+            },
+            "timeline": {"events": events, "limited": False, "prev_batch": "t0"},
+            "unread_notifications": {
+                "notification_count": room.get("unread", 2)
+            },
+            "account_data": {
+                "events": [{"type": "m.fully_read", "content": {"event_id": oldest}}]
+            },
+        }
+    return {"next_batch": "s1", "rooms": {"join": join}}
+
+
+def messages_payload(room_id: str, paginated: bool) -> dict:
+    if paginated:
+        # second and later pages are empty -> client stops paginating
+        return {"chunk": [], "start": "t0", "end": "t-end"}
+    room = _mock_rooms().get(room_id)
+    if room is None:
+        return {"chunk": [], "start": "t0", "end": "t-end"}
+    events = sorted(
+        room["messages"], key=lambda e: e["origin_server_ts"], reverse=True
+    )
+    return {"chunk": events, "start": "t0", "end": "t-end"}
+
+
+def members_payload(room_id: str) -> dict:
+    room = _mock_rooms().get(room_id)
+    if room is None:
+        return {"chunk": []}
+    return {"chunk": [_member_event(room_id, uid) for uid in room["members"]]}
+
+
+def event_payload(event_id: str) -> dict | None:
+    for room in _mock_rooms().values():
+        for event in room["messages"]:
+            if event["event_id"] == event_id:
+                return event
+    return None
 
 
 # HTML fixtures -----------------------------------------------------------
@@ -378,6 +507,10 @@ class MockIservHandler(BaseHTTPRequestHandler):
 
     def _send(self, status: int, body: bytes, content_type: str = "text/html; charset=utf-8",
               headers: list[tuple[str, str]] | None = None) -> None:
+        # request log: one entry per response, e.g. ("GET", "/iserv/", 200)
+        log = getattr(self.server, "request_log", None)
+        if log is not None:
+            log.append((self.command, self.path, status))
         self.send_response(status)
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(body)))
@@ -395,13 +528,42 @@ class MockIservHandler(BaseHTTPRequestHandler):
         return {p.split("=", 1)[0].strip(): p.split("=", 1)[1].strip() for p in raw.split(";") if "=" in p}
 
     def _authenticated(self) -> bool:
+        if getattr(self.server, "web_expire", False):
+            # simulates an expired web session server-side (cookies ignored)
+            return False
         cookies = self._cookies()
         return any(cookies.get(n) for n in ("IServSession", "IServSAT", "IServSATId"))
 
     def _require_auth(self) -> bool:
         if self._authenticated():
             return True
+        if getattr(self.server, "web_expire", False):
+            # expired session -> hard 401 (lets us test the re-auth-on-401 path)
+            self._send(401, json.dumps({"error": "session expired"}).encode(),
+                       "application/json")
+            return False
         self._redirect("/iserv/auth/login")
+        return False
+
+    def _matrix_token_valid(self) -> bool:
+        if getattr(self.server, "expire_tokens", False):
+            # simulates an expired/invalidated Matrix access token
+            return False
+        header = self.headers.get("Authorization", "")
+        scheme, _, token = header.partition(" ")
+        return (
+            scheme.casefold() == "bearer"
+            and bool(token)
+            and token == f"mock-access-token-{getattr(self.server, 'token_epoch', 0)}"
+        )
+
+    def _require_matrix_token(self) -> bool:
+        if self._matrix_token_valid():
+            return True
+        self._send(401, json.dumps({
+            "errcode": "M_UNKNOWN_TOKEN",
+            "error": "Access token expired or invalid",
+        }).encode(), "application/json")
         return False
 
     # -- routing ----------------------------------------------------------
@@ -448,6 +610,39 @@ class MockIservHandler(BaseHTTPRequestHandler):
             return
 
         if not self._require_auth():
+            return
+
+        if path.startswith("/_matrix/"):
+            if not self._require_matrix_token():
+                return
+            if path == "/_matrix/client/v3/sync":
+                self._send(200, json.dumps(sync_payload()).encode(), "application/json")
+                return
+            m = re.fullmatch(r"/_matrix/client/v3/rooms/([^/]+)/messages", path)
+            if m:
+                self._send(200, json.dumps(
+                    messages_payload(m.group(1), paginated=bool(query.get("from")))
+                ).encode(), "application/json")
+                return
+            m = re.fullmatch(r"/_matrix/client/v3/rooms/([^/]+)/members", path)
+            if m:
+                self._send(200, json.dumps(members_payload(m.group(1))).encode(),
+                           "application/json")
+                return
+            m = re.fullmatch(r"/_matrix/client/v3/rooms/([^/]+)/event/([^/]+)", path)
+            if m:
+                event = event_payload(m.group(2))
+                if event is None:
+                    self._send(404, b"not found")
+                else:
+                    self._send(200, json.dumps(event).encode(), "application/json")
+                return
+            m = re.fullmatch(r"/_matrix/media/v3/download/([^/]+)/(.+)", path)
+            if m:
+                self._send(200, MEDIA_CONTENT, "application/octet-stream",
+                           [("Content-Disposition", 'attachment; filename="mock.bin"')])
+                return
+            self._send(404, b"not found")
             return
 
         if path == "/iserv/":
@@ -503,6 +698,8 @@ class MockIservHandler(BaseHTTPRequestHandler):
             if user != "mockuser" or password != "mockpass":
                 self._send(200, "<html><body>Anmeldung fehlgeschlagen</body></html>".encode())
                 return
+            # a fresh login issues fresh session cookies
+            self.server.web_expire = False
             target = (parse_qs(parsed.query).get("_target_path") or [_authorize_query()])[0]
             target = target.replace("HOST:PORT", f"{HOST}:{port}")
             headers = [
@@ -511,6 +708,39 @@ class MockIservHandler(BaseHTTPRequestHandler):
             if form.get("_remember_me"):
                 headers.append(("Set-Cookie", f"IServAuthRemember=mock-remember-{port}; Max-Age=2678400; path=/iserv/auth; httponly; samesite=lax"))
             self._redirect(target, headers)
+            return
+
+        if parsed.path == "/iserv/messenger/authenticate":
+            if not self._authenticated():
+                self._send(401, json.dumps({
+                    "errcode": "M_UNKNOWN_TOKEN",
+                    "error": "Missing or invalid session",
+                }).encode(), "application/json")
+                return
+            self.server.token_epoch = getattr(self.server, "token_epoch", 0) + 1
+            self.server.expire_tokens = False
+            token = f"mock-access-token-{self.server.token_epoch}"
+            self._send(200, json.dumps({
+                "access_token": token,
+                "user_id": MOCK_USER_ID,
+                "home_server": MOCK_HOME_SERVER,
+            }).encode(), "application/json")
+            return
+
+        if parsed.path == "/iserv/messenger/api/lookup/account":
+            if not self._require_matrix_token():
+                return
+            try:
+                payload = json.loads(body) if body else {}
+            except ValueError:
+                payload = {}
+            identifiers = payload.get("identifiers") or []
+            accounts = {
+                uid: {"displayName": DISPLAY_NAMES.get(uid, uid)}
+                for uid in identifiers
+            }
+            self._send(200, json.dumps({"accounts": accounts}).encode(),
+                       "application/json")
             return
 
         self._send(404, b"not found")
@@ -535,6 +765,14 @@ def _filter(exercises: list[dict], query: dict) -> list[dict]:
 
 def make_mock_server(port: int = 0) -> ThreadingHTTPServer:
     server = ThreadingHTTPServer((HOST, port), MockIservHandler)
+    # observability + expiry simulation for issue #17 (perf tests):
+    #   request_log: [(method, path, status)] of every response
+    #   token_epoch / expire_tokens: invalidate the Matrix access token (401)
+    #   web_expire: invalidate the web session cookies (401)
+    server.request_log = []  # type: ignore[attr-defined]
+    server.token_epoch = 0  # type: ignore[attr-defined]
+    server.expire_tokens = False  # type: ignore[attr-defined]
+    server.web_expire = False  # type: ignore[attr-defined]
     return server
 
 

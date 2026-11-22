@@ -28,6 +28,15 @@ from iserv_mcp_server import IservMcpError
 NOW = datetime(2026, 11, 19, 12, 0, 0, tzinfo=timezone.utc)
 
 
+@pytest.fixture(autouse=True)
+def _reset_iserv_session_cache():
+    """The upstream session cache is process-global (issue #17): reset it
+    around every test so the tests stay isolated from each other."""
+    iserv_mcp_server.reset_session_cache()
+    yield
+    iserv_mcp_server.reset_session_cache()
+
+
 def _call_tool(name: str, arguments: dict[str, Any]) -> Any:
     result = asyncio.run(iserv_mcp_server.mcp.call_tool(name, arguments))
     parsed = [json.loads(block.text) for block in result]
@@ -1806,3 +1815,216 @@ def test_homework_end_to_end_over_local_http() -> None:
         log_file.close()
         iserv.shutdown()
         iserv.server_close()
+
+
+# ---------------------------------------------------------------------------
+# issue #17: process-wide session cache (web login + Matrix token reused
+# across tool calls, TTL, one-time re-authentication on HTTP 401)
+# ---------------------------------------------------------------------------
+
+
+class _CacheFakeResponse:
+    def __init__(self, status: int = 200, json_data: Any = None, text: str = "") -> None:
+        self.status_code = status
+        self._json = json_data
+        self.text = text
+        self.headers: dict[str, str] = {}
+
+    def raise_for_status(self) -> None:
+        if self.status_code >= 400:
+            raise requests.HTTPError(f"{self.status_code} Error", response=self)
+
+    def json(self) -> Any:
+        if self._json is None:
+            raise ValueError("no json body")
+        return self._json
+
+    def close(self) -> None:
+        pass
+
+
+class _CacheFakeSession:
+    """Minimal fake of requests.Session with a response queue."""
+
+    def __init__(self) -> None:
+        self.headers: dict[str, str] = {}
+        self.cookies: dict[str, str] = {}
+        self.requests: list[dict[str, Any]] = []
+        self.closed = False
+        self._queue: list[_CacheFakeResponse] = []
+
+    def queue(self, response: _CacheFakeResponse) -> None:
+        self._queue.append(response)
+
+    def _next(self, method: str, url: str, **kwargs: Any) -> _CacheFakeResponse:
+        self.requests.append({"method": method, "url": url, **kwargs})
+        if self._queue:
+            return self._queue.pop(0)
+        return _CacheFakeResponse(200, json_data={})
+
+    def get(self, url: str, **kwargs: Any) -> _CacheFakeResponse:
+        return self._next("get", url, **kwargs)
+
+    def post(self, url: str, **kwargs: Any) -> _CacheFakeResponse:
+        return self._next("post", url, **kwargs)
+
+    def close(self) -> None:
+        self.closed = True
+
+
+def _install_counting_backend(monkeypatch, sessions: list) -> dict[str, int]:
+    """Env + login/authenticate/Session patches that count the setup calls.
+
+    ``requests.Session()`` appends a new _CacheFakeSession to ``sessions``.
+    """
+    monkeypatch.setenv("ISERV_URL", "https://example.test")
+    monkeypatch.setenv("ISERV_USERNAME", "user")
+    monkeypatch.setenv("ISERV_PASSWORD", "pass")
+    counters = {"login": 0, "authenticate": 0}
+
+    def fake_login(*_args, **_kwargs):
+        counters["login"] += 1
+
+    def fake_authenticate(*_args, **_kwargs):
+        counters["authenticate"] += 1
+        return {
+            "access_token": f"tok-{counters['authenticate']}",
+            "user_id": "@user:server",
+            "home_server": "server",
+        }
+
+    monkeypatch.setattr(iserv_mcp_server, "login", fake_login)
+    monkeypatch.setattr(iserv_mcp_server, "authenticate_messenger", fake_authenticate)
+    monkeypatch.setattr(
+        iserv_mcp_server.requests,
+        "Session",
+        lambda: sessions.append(_CacheFakeSession()) or sessions[-1],
+    )
+    return counters
+
+
+def test_session_cache_reuses_login_and_token_across_calls(monkeypatch) -> None:
+    sessions: list[_CacheFakeSession] = []
+    counters = _install_counting_backend(monkeypatch, sessions)
+
+    with iserv_mcp_server.authenticated_session() as (_s1, auth1, _b1):
+        assert auth1["access_token"] == "tok-1"
+    with iserv_mcp_server.authenticated_session() as (_s2, auth2, _b2):
+        assert auth2["access_token"] == "tok-1"
+
+    assert counters == {"login": 1, "authenticate": 1}
+    assert len(sessions) == 1  # one pooled session, reused
+    assert not sessions[0].closed  # cached session stays open
+
+
+def test_session_cache_shared_between_web_and_messenger_calls(monkeypatch) -> None:
+    sessions: list[_CacheFakeSession] = []
+    counters = _install_counting_backend(monkeypatch, sessions)
+
+    with iserv_mcp_server.web_authenticated_session() as (_s, _base):
+        pass
+    assert counters == {"login": 1, "authenticate": 0}
+
+    with iserv_mcp_server.authenticated_session() as (_s2, auth, _base2):
+        assert auth["access_token"] == "tok-1"
+    # the messenger call reused the cached web login, only the token is new
+    assert counters == {"login": 1, "authenticate": 1}
+    assert len(sessions) == 1
+
+
+def test_session_cache_expires_after_ttl(monkeypatch) -> None:
+    monkeypatch.setenv("ISERV_SESSION_CACHE_TTL", "0.05")
+    sessions: list[_CacheFakeSession] = []
+    counters = _install_counting_backend(monkeypatch, sessions)
+
+    with iserv_mcp_server.authenticated_session():
+        pass
+    time.sleep(0.1)  # let the cached entry expire
+    with iserv_mcp_server.authenticated_session():
+        pass
+
+    assert counters == {"login": 2, "authenticate": 2}
+    assert len(sessions) == 2
+    assert sessions[0].closed  # replaced entry is closed
+
+
+def test_session_cache_disabled_with_ttl_zero(monkeypatch) -> None:
+    monkeypatch.setenv("ISERV_SESSION_CACHE_TTL", "0")
+    sessions: list[_CacheFakeSession] = []
+    counters = _install_counting_backend(monkeypatch, sessions)
+
+    with iserv_mcp_server.authenticated_session():
+        pass
+    with iserv_mcp_server.authenticated_session():
+        pass
+
+    # old behaviour: fresh session (and login) per call, closed afterwards
+    assert counters == {"login": 2, "authenticate": 2}
+    assert len(sessions) == 2
+    assert all(session.closed for session in sessions)
+
+
+def test_401_on_matrix_request_refreshes_token_once_and_retries(monkeypatch) -> None:
+    sessions: list[_CacheFakeSession] = []
+    counters = _install_counting_backend(monkeypatch, sessions)
+
+    with iserv_mcp_server.authenticated_session() as (_s, _auth, _base):
+        pass
+    assert counters == {"login": 1, "authenticate": 1}
+
+    session = sessions[0]
+    session.queue(_CacheFakeResponse(401))
+    session.queue(_CacheFakeResponse(200, json_data={"ok": True}))
+
+    with iserv_mcp_server.authenticated_session() as (s, auth, _base):
+        response = s.get(
+            "https://example.test/_matrix/client/v3/sync",
+            headers={"Authorization": "Bearer tok-1"},
+        )
+        assert response.status_code == 200
+        # exactly one re-authentication, token-only (web login still valid)
+        assert counters == {"login": 1, "authenticate": 2}
+        assert auth["access_token"] == "tok-2"  # mutated in place
+        retried = session.requests[-1]
+        assert retried["headers"]["Authorization"] == "Bearer tok-2"
+
+
+def test_401_on_web_request_triggers_full_relogin_once(monkeypatch) -> None:
+    sessions: list[_CacheFakeSession] = []
+    counters = _install_counting_backend(monkeypatch, sessions)
+
+    with iserv_mcp_server.web_authenticated_session() as (_s, _base):
+        pass
+    assert counters == {"login": 1, "authenticate": 0}
+
+    session = sessions[0]
+    session.queue(_CacheFakeResponse(401))
+    session.queue(_CacheFakeResponse(200, text="<html>ok</html>"))
+
+    with iserv_mcp_server.web_authenticated_session() as (s, _base):
+        response = s.get("https://example.test/iserv/exercise")
+        assert response.status_code == 200
+        assert counters == {"login": 2, "authenticate": 0}  # exactly one re-login
+
+
+def test_failed_login_is_not_cached(monkeypatch) -> None:
+    monkeypatch.setenv("ISERV_URL", "https://example.test")
+    monkeypatch.setenv("ISERV_USERNAME", "user")
+    monkeypatch.setenv("ISERV_PASSWORD", "wrong")
+    calls = {"login": 0}
+
+    def failing_login(*_args, **_kwargs):
+        calls["login"] += 1
+        raise RuntimeError("Anmeldung fehlgeschlagen.")
+
+    monkeypatch.setattr(iserv_mcp_server, "login", failing_login)
+    monkeypatch.setattr(
+        iserv_mcp_server.requests, "Session", lambda: _CacheFakeSession()
+    )
+
+    for _ in range(2):
+        with pytest.raises(IservMcpError) as excinfo:
+            with iserv_mcp_server.authenticated_session():
+                pass
+        assert excinfo.value.code == "authentication_error"
+    assert calls["login"] == 2  # every call retries the login, nothing cached
