@@ -1,7 +1,7 @@
 """Read-only iServ MCP server with Streamable HTTP transport.
 
 Language policy (binding; also documented in README.md and
-API_DOCUMENTATION.md):
+docs/mcp-tools.md):
 
 - Tool descriptions (the docstrings below), the FastMCP server
   ``instructions`` and this module docstring are in **English**, because
