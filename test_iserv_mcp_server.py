@@ -753,6 +753,248 @@ def test_get_unread_messages_explicit_since_returns_older_unread(
     assert rooms == []
 
 
+# --- resolve_replies: gebündelte Reply-Auflösung (Issue #18) ---------------
+
+
+def test_resolve_replies_resolves_known_events_without_upstream_requests(
+    monkeypatch,
+) -> None:
+    """Reply-Ziele aus known_events (z. B. paginierte Seiten) kosten 0 GETs."""
+    parent = _event("$p", NOW - timedelta(hours=2), sender="@alice:server", body="Original")
+    child = _event(
+        "$c",
+        NOW - timedelta(hours=1),
+        sender="@bob:server",
+        body="> <@alice:server> Original\n\nAntwort",
+        content_extra={"m.relates_to": {"m.in_reply_to": {"event_id": "$p"}}},
+    )
+    messages = [iserv_messenger_rooms.message_from_event(child)]
+    calls: list[str] = []
+
+    def fake_matrix_get(session, base_url, auth, path, **kwargs):
+        calls.append(path)
+        raise AssertionError(f"unerwarteter Upstream-Request: {path}")
+
+    monkeypatch.setattr(iserv_messenger_rooms, "matrix_get", fake_matrix_get)
+    monkeypatch.setattr(
+        iserv_messenger_rooms,
+        "resolve_display_names",
+        lambda session, base_url, ids: {"@alice:server": "Alice"},
+    )
+
+    iserv_messenger_rooms.resolve_replies(
+        None,
+        "https://matrix",
+        {},
+        messages,
+        ("Raum", "!r:server"),
+        known_events={"$p": parent},
+    )
+
+    assert calls == []  # kein /event/-GET, nur der gebündelte Lookup (gepatcht)
+    reply = messages[0]["reply_to"]
+    assert reply["event_id"] == "$p"  # Struktur bleibt abwärtskompatibel
+    assert reply["sender"] == "Alice"
+    assert reply["body"] == "Original"
+    assert reply["sent_at"] == "2026-11-19T10:00:00Z"
+
+
+def test_resolve_replies_fetches_only_missing_events_and_tolerates_failures(
+    monkeypatch,
+) -> None:
+    """Nur nicht lokal vorhandene Ziele werden per /event/ geholt (parallel);
+    ein fehlschlagender Fetch ändert nichts an den übrigen replies."""
+    from urllib.parse import unquote
+
+    ok = _event("$ok", NOW - timedelta(hours=3), sender="@alice:server", body="Original OK")
+    local = _event("$local", NOW - timedelta(hours=4), sender="@carol:server", body="Lokal")
+    messages = [
+        iserv_messenger_rooms.message_from_event(
+            _event(
+                "$c1",
+                NOW - timedelta(hours=1),
+                body="> <@a> x\n\nAntwort 1",
+                content_extra={"m.relates_to": {"m.in_reply_to": {"event_id": "$ok"}}},
+            )
+        ),
+        iserv_messenger_rooms.message_from_event(
+            _event(
+                "$c2",
+                NOW - timedelta(hours=1),
+                body="> <@b> y\n\nAntwort 2",
+                content_extra={"m.relates_to": {"m.in_reply_to": {"event_id": "$err"}}},
+            )
+        ),
+        iserv_messenger_rooms.message_from_event(
+            _event(
+                "$c3",
+                NOW,
+                body="> <@c> z\n\nAntwort 3",
+                content_extra={"m.relates_to": {"m.in_reply_to": {"event_id": "$local"}}},
+            )
+        ),
+    ]
+    calls: list[str] = []
+
+    def fake_matrix_get(session, base_url, auth, path, **kwargs):
+        calls.append(path)
+        if "/event/" in path:
+            event_id = unquote(path.rsplit("/", 1)[1])
+            if event_id == "$err":
+                raise requests.HTTPError("500 Server Error")
+            if event_id == "$ok":
+                return ok
+            raise requests.HTTPError("404 Not Found")
+        raise AssertionError(f"unerwarteter Upstream-Request: {path}")
+
+    monkeypatch.setattr(iserv_messenger_rooms, "matrix_get", fake_matrix_get)
+    monkeypatch.setattr(
+        iserv_messenger_rooms, "resolve_display_names", lambda *a, **k: {}
+    )
+
+    iserv_messenger_rooms.resolve_replies(
+        None,
+        "https://matrix",
+        {},
+        messages,
+        ("Raum", "!r:server"),
+        known_events={"$local": local},
+    )
+
+    event_gets = [unquote(p.rsplit("/", 1)[1]) for p in calls if "/event/" in p]
+    assert sorted(event_gets) == ["$err", "$ok"]  # $local kam ohne Request aus
+    by_body = {m["body"]: m for m in messages}
+    assert by_body["Antwort 1"]["reply_to"]["event_id"] == "$ok"
+    assert by_body["Antwort 1"]["reply_to"]["body"] == "Original OK"
+    assert by_body["Antwort 2"]["reply_to"] == {"event_id": "$err"}  # Fehler toleriert
+    assert by_body["Antwort 3"]["reply_to"]["event_id"] == "$local"
+    assert by_body["Antwort 3"]["reply_to"]["body"] == "Lokal"
+
+
+def test_get_last_messages_resolves_replies_from_fetched_pages_without_event_gets(
+    monkeypatch,
+) -> None:
+    """Replies, deren Ziel in den paginierten Seiten liegt, kosten 0 GETs."""
+    parent = _event("$p", NOW - timedelta(hours=2), sender="@alice:server", body="Original")
+    child = _event(
+        "$c",
+        NOW - timedelta(hours=1),
+        sender="@bob:server",
+        body="> <@alice:server> Original\n\nAntwort",
+        content_extra={"m.relates_to": {"m.in_reply_to": {"event_id": "$p"}}},
+    )
+    calls: list[str] = []
+
+    def fake_matrix_get(session, base_url, auth, path, **kwargs):
+        calls.append(path)
+        if "/messages" in path:
+            return {"chunk": [child, parent], "end": None}
+        raise AssertionError(f"unerwarteter Upstream-Request: {path}")
+
+    monkeypatch.setattr(iserv_messenger_rooms, "matrix_get", fake_matrix_get)
+    monkeypatch.setattr(
+        iserv_messenger_rooms, "resolve_display_names", lambda *a, **k: {}
+    )
+
+    messages = iserv_messenger_rooms.get_last_messages(
+        None, {}, "https://matrix", ("Raum", "!r:server"), window_hours=0, now=NOW
+    )
+
+    assert not any("/event/" in path for path in calls)
+    by_body = {m["body"]: m for m in messages}
+    reply = by_body["Antwort"]["reply_to"]
+    assert reply["event_id"] == "$p"
+    assert reply["body"] == "Original"
+    assert reply["sent_at"] == "2026-11-19T10:00:00Z"
+    assert by_body["Original"]["event_id"] == "$p"
+
+
+def test_get_last_messages_fetches_reply_targets_outside_fetched_pages(
+    monkeypatch,
+) -> None:
+    """ Ziele außerhalb der geholten Seiten werden genau einmal (parallel) nachgeladen."""
+    from urllib.parse import unquote
+
+    ancient = _event("$ancient", NOW - timedelta(days=10), sender="@alice:server", body="Uralt")
+    child = _event(
+        "$c",
+        NOW - timedelta(minutes=10),
+        body="> <@alice:server> Uralt\n\nAntwort",
+        content_extra={"m.relates_to": {"m.in_reply_to": {"event_id": "$ancient"}}},
+    )
+    old = _event("$old", NOW - timedelta(hours=5), body="alt")
+    calls: list[str] = []
+
+    def fake_matrix_get(session, base_url, auth, path, **kwargs):
+        calls.append(path)
+        if "/messages" in path:
+            return {"chunk": [child, old], "end": "t2"}
+        if "/event/" in path:
+            event_id = unquote(path.rsplit("/", 1)[1])
+            assert event_id == "$ancient"
+            return ancient
+        raise AssertionError(f"unerwarteter Upstream-Request: {path}")
+
+    monkeypatch.setattr(iserv_messenger_rooms, "matrix_get", fake_matrix_get)
+    monkeypatch.setattr(
+        iserv_messenger_rooms, "resolve_display_names", lambda *a, **k: {}
+    )
+
+    messages = iserv_messenger_rooms.get_last_messages(
+        None,
+        {},
+        "https://matrix",
+        ("Raum", "!r:server"),
+        since=NOW - timedelta(minutes=30),
+        now=NOW,
+    )
+
+    event_gets = [p for p in calls if "/event/" in p]
+    assert len(event_gets) == 1  # nur das fehlende Ziel, nicht pro Reply skalierend
+    assert len(messages) == 1
+    reply = messages[0]["reply_to"]
+    assert reply["event_id"] == "$ancient"
+    assert reply["body"] == "Uralt"
+
+
+def test_get_unread_messages_resolves_replies_from_sync_timeline_without_event_gets(
+    monkeypatch,
+) -> None:
+    """Unread-Replies lösen sich aus der Sync-Timeline ohne /event/-GETs."""
+    parent = _event("$p", NOW - timedelta(hours=2), sender="@alice:server", body="Original")
+    child = _event(
+        "$c",
+        NOW - timedelta(hours=1),
+        sender="@bob:server",
+        body="> <@alice:server> Original\n\nAntwort",
+        content_extra={"m.relates_to": {"m.in_reply_to": {"event_id": "$p"}}},
+    )
+    sync = {"rooms": {"join": {"!a:server": _sync_room("Raum A", [parent, child], 2)}}}
+    calls: list[str] = []
+
+    def fake_matrix_get(session, base_url, auth, path, **kwargs):
+        calls.append(path)
+        if path.endswith("/sync"):
+            return sync
+        raise AssertionError(f"unerwarteter Upstream-Request: {path}")
+
+    monkeypatch.setattr(iserv_messenger_rooms, "matrix_get", fake_matrix_get)
+    monkeypatch.setattr(
+        iserv_messenger_rooms, "resolve_display_names", lambda *a, **k: {}
+    )
+
+    rooms = iserv_messenger_rooms.get_unread_messages(
+        None, {"user_id": "@me:server"}, "https://matrix", now=NOW
+    )
+
+    assert not any("/event/" in path for path in calls)
+    assert len(rooms) == 1
+    by_body = {m["body"]: m for m in rooms[0]["messages"]}
+    reply = by_body["Antwort"]["reply_to"]
+    assert reply["event_id"] == "$p"
+    assert reply["body"] == "Original"
+
+
 def _mock_messenger(
     monkeypatch,
     *,
