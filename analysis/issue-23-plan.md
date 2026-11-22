@@ -107,3 +107,14 @@ c. Live MCP-Mock-Checks (`analysis/issue-23-live-check.py`, randomisierte Ports 
   `/messages` bzw. gesamt) und **Wall-Zeit** (`time.perf_counter()` um den MCP-`call_tool`) —
   VORHER (Base `9b2529e` aus `analysis/_base/`) vs. NACHHER (Branch), jeweils gegen denselben Mock
   mit fixem künstlichem Delay (Default 50 ms/Request ≈ simulierte RTT), randomisierte Ports.
+
+## 8. Fehler-Loop-Protokoll (wird bei jedem Fehlschlag ergänzt)
+
+### Loop 1 — Live-Check: `reply_to` wurde nicht aufgelöst (27/28 PASS)
+- **Symptom:** `messages` auf `!small:mock`: `reply_to` blieb `{"event_id": "$small0"}` statt der
+  aufgelösten Referenz-Nachricht.
+- **Root Cause:** Mock-Bug, nicht Produktivcode — `resolve_replies()` kodiert room_id/event_id mit
+  `quote(..., safe='')` (`%21small%3Amock`, `%24small0`); der Mock matchte die rohen Pfad-Segmente
+  und lieferte 404 → `resolve_replies` fängt `RequestException` und lässt `reply_to` unaufgelöst.
+- **Korrektur:** Mock dekodiert die Segmente jetzt mit `urllib.parse.unquote` in
+  `/messages`, `/event/{id}` und `/members`. Produktivcode unverändert.

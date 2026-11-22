@@ -26,7 +26,7 @@ import json
 import re
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, unquote, urlparse
 
 HOST = "127.0.0.1"
 
@@ -613,17 +613,20 @@ class MockIservHandler(BaseHTTPRequestHandler):
             rooms = getattr(self.server, "matrix_rooms", {})
             self._send(200, json.dumps(_sync_payload(rooms)).encode(), "application/json")
             return
+        # the client percent-encodes room/event ids in some endpoints
+        # (resolve_replies), so decode the captured segments
         m = re.fullmatch(r"/_matrix/client/v3/rooms/([^/]+)/messages", path)
         if m:
-            status, payload = self._paginate_messages(m.group(1), query)
+            status, payload = self._paginate_messages(unquote(m.group(1)), query)
             self._send(status, json.dumps(payload).encode(), "application/json")
             return
         m = re.fullmatch(r"/_matrix/client/v3/rooms/([^/]+)/event/([^/]+)", path)
         if m:
             rooms = getattr(self.server, "matrix_rooms", {})
-            room = rooms.get(m.group(1)) or {}
+            room = rooms.get(unquote(m.group(1))) or {}
+            event_id = unquote(m.group(2))
             event = next(
-                (e for e in room.get("events", []) if e.get("event_id") == m.group(2)),
+                (e for e in room.get("events", []) if e.get("event_id") == event_id),
                 None,
             )
             if event is None:
@@ -634,7 +637,7 @@ class MockIservHandler(BaseHTTPRequestHandler):
         m = re.fullmatch(r"/_matrix/client/v3/rooms/([^/]+)/members", path)
         if m:
             rooms = getattr(self.server, "matrix_rooms", {})
-            room = rooms.get(m.group(1))
+            room = rooms.get(unquote(m.group(1)))
             if room is None:
                 self._send(404, b'{"errcode":"M_NOT_FOUND"}', "application/json")
             else:
