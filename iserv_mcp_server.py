@@ -23,6 +23,8 @@ import json
 import os
 from pathlib import Path
 import re
+import threading
+import time
 from typing import Any, Iterator
 from urllib.parse import quote, urlparse
 
@@ -172,17 +174,236 @@ def _transport_security_settings() -> TransportSecuritySettings:
     )
 
 
+# ---------------------------------------------------------------------------
+# Session cache (issue #17): one requests.Session (connection pooling) plus
+# web-login cookies and the Matrix access token are reused across tool calls
+# for ISERV_SESSION_CACHE_TTL seconds (default 30 min). On HTTP 401 the
+# session is re-authenticated exactly once and the request retried once.
+# ---------------------------------------------------------------------------
+
+DEFAULT_SESSION_CACHE_TTL_SECONDS = 1800.0
+
+_session_cache_lock = threading.Lock()
+_session_cache_entry: "_SessionState | None" = None
+
+
+def _session_cache_ttl() -> float:
+    """TTL of the session cache in seconds; <= 0 disables the cache."""
+    raw = os.environ.get("ISERV_SESSION_CACHE_TTL", "").strip()
+    if not raw:
+        return DEFAULT_SESSION_CACHE_TTL_SECONDS
+    try:
+        return float(raw)
+    except ValueError:
+        return DEFAULT_SESSION_CACHE_TTL_SECONDS
+
+
+class _SessionState:
+    """One cached upstream session: web cookies + optional Matrix token."""
+
+    __slots__ = (
+        "base_url",
+        "username",
+        "password",
+        "session",
+        "auth",
+        "created",
+        "expires",
+        "cached",
+    )
+
+    def __init__(
+        self,
+        *,
+        base_url: str,
+        username: str,
+        password: str,
+        session: requests.Session,
+        auth: dict[str, str] | None,
+        ttl: float,
+    ) -> None:
+        self.base_url = base_url
+        self.username = username
+        self.password = password
+        self.session = session
+        self.auth = auth
+        now = time.monotonic()
+        self.created = now
+        self.expires = now + ttl if ttl > 0 else 0.0
+        self.cached = ttl > 0
+
+    def matches(self, base_url: str, username: str, password: str) -> bool:
+        return (
+            self.base_url == base_url
+            and self.username == username
+            and self.password == password
+        )
+
+    def is_valid(self, now: float) -> bool:
+        return self.cached and now < self.expires
+
+    def touch(self, ttl: float) -> None:
+        self.expires = time.monotonic() + ttl if ttl > 0 else 0.0
+
+    def close(self) -> None:
+        try:
+            self.session.close()
+        except Exception:
+            pass
+
+
+def reset_session_cache() -> None:
+    """Drop the cached session (used by tests and on demand)."""
+    global _session_cache_entry
+    with _session_cache_lock:
+        entry = _session_cache_entry
+        _session_cache_entry = None
+    if entry is not None:
+        entry.close()
+
+
+def _store_matrix_auth(state: _SessionState, auth: dict[str, str]) -> None:
+    """Update the Matrix token IN PLACE so callers holding ``state.auth``
+    (e.g. via ``matrix_headers(auth)``) automatically use the fresh token."""
+    if state.auth is None:
+        state.auth = {}
+    state.auth.clear()
+    state.auth.update(auth)
+
+
+def _get_session_state(
+    base_url: str, username: str, password: str, *, need_matrix: bool
+) -> _SessionState:
+    """Return a (possibly cached) authenticated session state.
+
+    The web login handshake and the Matrix token are performed only when no
+    valid cached entry exists; a cached web-only entry is upgraded with a
+    Matrix token on demand. ``login``/``authenticate_messenger``/
+    ``requests.Session`` are resolved via the module globals at call time so
+    tests can monkeypatch them.
+    """
+    global _session_cache_entry
+    ttl = _session_cache_ttl()
+    with _session_cache_lock:
+        now = time.monotonic()
+        entry = _session_cache_entry
+        if (
+            entry is not None
+            and entry.matches(base_url, username, password)
+            and entry.is_valid(now)
+        ):
+            if not need_matrix or entry.auth is not None:
+                return entry
+            # web-only entry: keep the web login, fetch only the token
+            auth = authenticate_messenger(entry.session, base_url)
+            _store_matrix_auth(entry, auth)
+            entry.touch(ttl)
+            return entry
+        session = requests.Session()
+        try:
+            session.headers.update({"User-Agent": "iServMcpServer/1.0"})
+            login(session, base_url, username, password)
+            auth = authenticate_messenger(session, base_url) if need_matrix else None
+        except BaseException:
+            try:
+                session.close()
+            except Exception:
+                pass
+            raise
+        state = _SessionState(
+            base_url=base_url,
+            username=username,
+            password=password,
+            session=session,
+            auth=dict(auth) if auth is not None else None,
+            ttl=ttl,
+        )
+        if ttl > 0:
+            old = _session_cache_entry
+            _session_cache_entry = state
+            if old is not None and old is not state:
+                old.close()
+        return state
+
+
+def _reauthenticate(state: _SessionState, *, had_authorization: bool) -> None:
+    """Re-authenticate once after an HTTP 401 (web login and/or Matrix token).
+
+    Runs on the raw session (not the proxy) so it cannot recurse; takes the
+    cache lock only when no other setup holds it.
+    """
+    with _session_cache_lock:
+        ttl = _session_cache_ttl()
+        refreshed = False
+        if had_authorization and state.auth is not None:
+            # Matrix token rejected: the web session may still be valid, so
+            # try to refresh only the token first (single upstream request).
+            try:
+                auth = authenticate_messenger(state.session, state.base_url)
+            except requests.RequestException:
+                auth = None
+            if auth is not None:
+                _store_matrix_auth(state, auth)
+                refreshed = True
+        if not refreshed:
+            login(state.session, state.base_url, state.username, state.password)
+            if state.auth is not None or had_authorization:
+                auth = authenticate_messenger(state.session, state.base_url)
+                _store_matrix_auth(state, auth)
+        state.touch(ttl)
+
+
+class _ReauthSession:
+    """Proxy around the cached ``requests.Session``.
+
+    Delegates everything to the underlying session, but intercepts ``get`` /
+    ``post``: on HTTP 401 the session is re-authenticated exactly once and the
+    request is retried once with the fresh credentials (a new Bearer token is
+    written into the request headers; cookies live in the session jar).
+    """
+
+    def __init__(self, state: _SessionState) -> None:
+        self._state = state
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._state.session, name)
+
+    def get(self, url: str, **kwargs: Any) -> Any:
+        return self._request("get", url, **kwargs)
+
+    def post(self, url: str, **kwargs: Any) -> Any:
+        return self._request("post", url, **kwargs)
+
+    def _send(self, method: str, url: str, **kwargs: Any) -> Any:
+        return getattr(self._state.session, method)(url, **kwargs)
+
+    def _request(self, method: str, url: str, **kwargs: Any) -> Any:
+        response = self._send(method, url, **kwargs)
+        if getattr(response, "status_code", None) == 401:
+            headers = kwargs.get("headers")
+            had_authorization = isinstance(headers, dict) and "Authorization" in headers
+            _reauthenticate(self._state, had_authorization=had_authorization)
+            if had_authorization and self._state.auth:
+                headers = dict(headers)
+                headers["Authorization"] = f"Bearer {self._state.auth['access_token']}"
+                kwargs["headers"] = headers
+            response = self._send(method, url, **kwargs)
+        return response
+
+
 @contextmanager
 def authenticated_session() -> Iterator[tuple[requests.Session, dict[str, str], str]]:
-    base_url = normalize_host(_required_environment("ISERV_URL"))
-    username = _required_environment("ISERV_USERNAME")
-    password = _required_environment("ISERV_PASSWORD")
-    session = requests.Session()
-    session.headers.update({"User-Agent": "iServMcpServer/1.0"})
     try:
-        login(session, base_url, username, password)
-        auth = authenticate_messenger(session, base_url)
-        yield session, auth, base_url
+        base_url = normalize_host(_required_environment("ISERV_URL"))
+        username = _required_environment("ISERV_USERNAME")
+        password = _required_environment("ISERV_PASSWORD")
+        state = _get_session_state(base_url, username, password, need_matrix=True)
+        session: requests.Session = _ReauthSession(state)
+        try:
+            yield session, state.auth, base_url
+        finally:
+            if not state.cached:
+                state.close()
     except IservMcpError:
         raise
     except ValueError as error:
@@ -197,8 +418,6 @@ def authenticated_session() -> Iterator[tuple[requests.Session, dict[str, str], 
         raise IservMcpError(
             "Die iServ-Anfrage ist fehlgeschlagen.", code="upstream_error"
         ) from error
-    finally:
-        session.close()
 
 
 @contextmanager
@@ -208,6 +427,10 @@ def web_authenticated_session() -> Iterator[tuple[requests.Session, str]]:
     Used by tools that only need the iServ web session cookies
     (IServSession/IServSAT/IServSATId), e.g. the exercise module, so they
     keep working even when the Matrix messenger endpoint is unavailable.
+
+    The web login is cached per process together with the Matrix token (see
+    ``_get_session_state``), so consecutive tool calls within the TTL do not
+    repeat the login handshake.
 
     Only errors of the setup (env, URL, login) are mapped here; a
     ValueError raised by the caller inside the ``with`` block (e.g. an
@@ -222,20 +445,17 @@ def web_authenticated_session() -> Iterator[tuple[requests.Session, str]]:
         ) from error
     username = _required_environment("ISERV_USERNAME")
     password = _required_environment("ISERV_PASSWORD")
-    session = requests.Session()
-    session.headers.update({"User-Agent": "iServMcpServer/1.0"})
     try:
-        login(session, base_url, username, password)
+        state = _get_session_state(base_url, username, password, need_matrix=False)
     except RuntimeError as error:
-        session.close()
         raise IservMcpError(
             "Die iServ-Anmeldung ist fehlgeschlagen.", code="authentication_error"
         ) from error
     except requests.RequestException as error:
-        session.close()
         raise IservMcpError(
             "Die iServ-Anfrage ist fehlgeschlagen.", code="upstream_error"
         ) from error
+    session: requests.Session = _ReauthSession(state)
     try:
         yield session, base_url
     except requests.RequestException as error:
@@ -243,7 +463,8 @@ def web_authenticated_session() -> Iterator[tuple[requests.Session, str]]:
             "Die iServ-Anfrage ist fehlgeschlagen.", code="upstream_error"
         ) from error
     finally:
-        session.close()
+        if not state.cached:
+            state.close()
 
 
 def _validate_range(since: str | None, until: str | None) -> None:
