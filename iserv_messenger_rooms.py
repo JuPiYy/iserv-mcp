@@ -101,6 +101,15 @@ def _store_display_names(base_url: str, names: dict[str, str | None]) -> None:
 # itself comes from ``unread_notifications``. This keeps the sync payload
 # small instead of pulling up to 1000 timeline events per room.
 UNREAD_COUNT_TIMELINE_LIMIT = 1
+# Page size for backwards pagination of /_matrix/client/v3/rooms/{id}/messages
+# (issue #23). Pages are strictly sequential — the "from" token of page N+1
+# is the opaque "end" token of page N — so the number of serial requests for
+# a full room history is ceil(history_events / MESSAGES_PAGE_LIMIT). With
+# 1000 events per request a 5000-message room needs 5 data requests instead
+# of 50 (limit=100). If a server ever rejects the larger page size with
+# HTTP 400, get_last_messages() falls back to LEGACY_MESSAGES_PAGE_LIMIT.
+MESSAGES_PAGE_LIMIT = 1000
+LEGACY_MESSAGES_PAGE_LIMIT = 100
 
 
 def format_utc_timestamp(value: datetime) -> str:
@@ -711,26 +720,49 @@ def get_last_messages(
     bound is active, backwards pagination stops as soon as events older than
     the bound are reached, so large rooms no longer paginate back to the
     beginning of the room.
+
+    Pagination requests up to ``MESSAGES_PAGE_LIMIT`` events per call
+    (instead of the legacy 100), which reduces the number of serial
+    /messages requests for a full room history by the same factor; pages
+    stay sequential because each "from" token is the previous page's
+    opaque "end" token.
     """
     since, until = resolve_time_window(since, until, window_hours, now=now)
     messages: list[tuple[str | None, dict]] = []
     sender_ids: set[str] = set()
     events_by_id: dict[str, dict] = {}
     pagination_token: str | None = None
+    page_limit = MESSAGES_PAGE_LIMIT
     while True:
         params: dict[str, object] = {
-            "limit": 100,
+            "limit": page_limit,
             "dir": "b",
         }
         if pagination_token:
             params["from"] = pagination_token
-        data = matrix_get(
-            session,
-            matrix_base_url,
-            auth,
-            f"/_matrix/client/v3/rooms/{room[1]}/messages",
-            params=params,
-        )
+        try:
+            data = matrix_get(
+                session,
+                matrix_base_url,
+                auth,
+                f"/_matrix/client/v3/rooms/{room[1]}/messages",
+                params=params,
+            )
+        except requests.HTTPError as error:
+            # Defensive fallback: if the server rejects the large page size
+            # with 400 Bad Request, retry the first page once with the
+            # legacy limit. Later pages are never retried — their "from"
+            # token already belongs to a page size the server accepted.
+            response = getattr(error, "response", None)
+            if (
+                pagination_token is None
+                and page_limit != LEGACY_MESSAGES_PAGE_LIMIT
+                and response is not None
+                and getattr(response, "status_code", None) == 400
+            ):
+                page_limit = LEGACY_MESSAGES_PAGE_LIMIT
+                continue
+            raise
         events = data.get("chunk", [])
         reached_lower_bound = False
         for event in events:
