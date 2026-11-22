@@ -26,7 +26,7 @@ import json
 import re
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import parse_qs, quote, urlparse
+from urllib.parse import parse_qs, quote, unquote, urlparse
 
 HOST = "127.0.0.1"
 
@@ -636,6 +636,7 @@ class MockIservHandler(BaseHTTPRequestHandler):
 
         m = re.fullmatch(r"/_matrix/client/v3/rooms/([^/]+)/members", path)
         if m:
+            room_id = unquote(m.group(1))
             chunk = [
                 {"type": "m.room.member", "state_key": uid,
                  "content": {"membership": "join", "displayname": name}}
@@ -648,7 +649,7 @@ class MockIservHandler(BaseHTTPRequestHandler):
 
         m = re.fullmatch(r"/_matrix/client/v3/rooms/([^/]+)/event/([^/]+)", path)
         if m:
-            event = _all_events().get(m.group(2))
+            event = _all_events().get(unquote(m.group(2)))
             if event is None:
                 self._send(404, b'{"errcode":"M_NOT_FOUND"}', "application/json")
             else:
@@ -657,7 +658,7 @@ class MockIservHandler(BaseHTTPRequestHandler):
 
         m = re.fullmatch(r"/_matrix/client/v3/rooms/([^/]+)/messages", path)
         if m:
-            room = _matrix_rooms().get(m.group(1))
+            room = _matrix_rooms().get(unquote(m.group(1)))
             if room is None:
                 self._send(404, b'{"errcode":"M_NOT_FOUND"}', "application/json")
                 return
