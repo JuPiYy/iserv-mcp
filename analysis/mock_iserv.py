@@ -253,10 +253,11 @@ def _member_event(room_id: str, user_id: str) -> dict:
 def sync_payload() -> dict:
     join = {}
     for room_id, room in _mock_rooms().items():
+        # timeline is chronological (oldest first), like a real sync
         events = sorted(
-            room["messages"], key=lambda e: e["origin_server_ts"], reverse=True
+            room["messages"], key=lambda e: e["origin_server_ts"]
         )
-        oldest = events[-1]["event_id"] if events else ""
+        oldest = events[0]["event_id"] if events else ""
         join[room_id] = {
             "state": {
                 "events": [
@@ -507,6 +508,10 @@ class MockIservHandler(BaseHTTPRequestHandler):
 
     def _send(self, status: int, body: bytes, content_type: str = "text/html; charset=utf-8",
               headers: list[tuple[str, str]] | None = None) -> None:
+        # optional simulated round-trip time per request (issue #17 timing)
+        rtt_ms = getattr(self.server, "rtt_ms", 0)
+        if rtt_ms:
+            time.sleep(rtt_ms / 1000.0)
         # request log: one entry per response, e.g. ("GET", "/iserv/", 200)
         log = getattr(self.server, "request_log", None)
         if log is not None:
@@ -609,10 +614,10 @@ class MockIservHandler(BaseHTTPRequestHandler):
             self._redirect(_authorize_query().replace("HOST:PORT", f"{HOST}:{port}"))
             return
 
-        if not self._require_auth():
-            return
-
         if path.startswith("/_matrix/"):
+            # Matrix endpoints authenticate via Bearer token only (the web
+            # cookies have Path=/iserv and are not sent here), like the real
+            # homeserver API.
             if not self._require_matrix_token():
                 return
             if path == "/_matrix/client/v3/sync":
@@ -643,6 +648,9 @@ class MockIservHandler(BaseHTTPRequestHandler):
                            [("Content-Disposition", 'attachment; filename="mock.bin"')])
                 return
             self._send(404, b"not found")
+            return
+
+        if not self._require_auth():
             return
 
         if path == "/iserv/":
@@ -728,7 +736,12 @@ class MockIservHandler(BaseHTTPRequestHandler):
             return
 
         if parsed.path == "/iserv/messenger/api/lookup/account":
-            if not self._require_matrix_token():
+            # like the real iServ: this endpoint authenticates via the web
+            # session cookies (no Authorization header is sent)
+            if not self._authenticated():
+                self._send(401, json.dumps({
+                    "error": "session expired",
+                }).encode(), "application/json")
                 return
             try:
                 payload = json.loads(body) if body else {}

@@ -28,6 +28,12 @@ Diese Variablen sind erforderlich:
 | `ISERV_USERNAME` | Ja | iServ-Benutzername |
 | `ISERV_PASSWORD` | Ja | iServ-Passwort |
 
+Diese Variable ist optional:
+
+| Variable | Standard | Beschreibung |
+|---|---|---|
+| `ISERV_SESSION_CACHE_TTL` | `1800` | Sekunden, die Web-Session-Cookies und Matrix-Access-Token pro Prozess gecacht und über Tool-Calls hinweg wiederverwendet werden (eine `requests.Session` mit Connection-Pooling); bei HTTP 401 wird einmalig automatisch neu authentifiziert. `0` deaktiviert den Cache (frischer Login pro Tool-Call). |
+
 ### MCP-Server
 
 | Variable | Standard | Beschreibung |

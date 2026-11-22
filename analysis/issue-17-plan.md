@@ -159,3 +159,33 @@ Setup, z. B. `download_media` 1,40 s gesamt für 9 Requests.
 - Fachliche Messung: pro Tool-Call **Anzahl Upstream-Requests** (Mock-Log-Delta)
   und **Wall-Zeit** (perf_counter um den MCP-Call), vorher (Base 9b2529e) vs.
   nachher (Branch), jeweils gleicher Call-Verlauf gegen denselben Mock.
+
+## 7. Fehler-Loops / Root-Cause-Analysen (tatsächlicher Ablauf)
+
+1. **Live-Check #1 (patched): `context`/`list_rooms` lieferten `invalid_iserv_url`/`upstream_error`.**
+   Root cause: Der Mock routete `/_matrix/*` erst durch den Web-Cookie-Gate
+   (`_require_auth`). Die Session-Cookies haben `Path=/iserv` und werden für
+   `/_matrix/...` nicht gesendet → 302 → Login-Seite (200 HTML) →
+   `response.json()` schlug fehl. Korrektur: `/_matrix/*` wird VOR dem
+   Cookie-Gate geroutet und nur per Bearer-Token geprüft (`_require_matrix_token`),
+   wie die echte Homeserver-API.
+2. **Live-Check #2: `POST /iserv/messenger/api/lookup/account` lieferte 401 und
+   löste dadurch versehentlich komplette Re-Logins aus.**
+   Root cause: Der Client sendet für diesen iServ-Endpunkt KEIN
+   `Authorization`-Header (Authentifizierung läuft über die Web-Cookies,
+   `Path=/iserv`), der Mock prüfte aber den Matrix-Token. Korrektur: Lookup
+   prüft `_authenticated()` (Cookies). Side effect bestätigt: Der 401-Pfad
+   griff korrekt (einmalig re-login + retry), verschwand aber nach dem Fix im
+   Happy Path.
+3. **`context` lieferte `unread_count=0` statt 2.**
+   Root cause: Mock-Sync-Timeline war newest-first; die `m.fully_read`-Marker-
+   Logik des Clients nimmt chronologische Reihenfolge (älteste zuerst) an.
+   Korrektur: `sync_payload()` liefert die Timeline aufsteigend sortiert;
+   Marker = älteste Event-ID → 2 ungelesene Nachrichten.
+4. **Live-Check-Skript: AC1b las nach dem Akkumulieren der Calls alle Phasen
+   mit (Exit 1 bei `patched`).** Root cause: `rec.calls.clear()` wurde entfernt,
+   damit die JSON-Reports alle Phasen enthalten; der Check filterte nicht nach
+   Phase. Korrektur: Filter `phase == "ttl"`. Danach 18/18 PASS.
+
+Ergebnis: keine Code-Fehler in der Server-Implementierung selbst; alle Loops
+lagen in der Mock-Infrastruktur bzw. im Check-Skript.
