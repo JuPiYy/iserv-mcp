@@ -10,7 +10,7 @@ Client) mit einer iServ-Instanz kommuniziert, um
 Sie wurde aus einer Browser-Aufzeichnung (HAR, `are-intern.de.har`:
 Anmeldung eines Benutzers, danach Navigation durch das Aufgabenmodul mit
 mehreren Aufgaben-Detailseiten) rekonstruiert und mit simulierten Anfragen
-gegen einen lokalen Mock-Server verifiziert (`analysis/validate_api_docs.py`).
+gegen einen lokalen Mock-Server verifiziert (`scripts/validate_api_docs.py`).
 
 Alle Beispiele unten sind **redacted** — echte Cookie-Werte, `code`-Parameter
 und `state`-JWTs wurden gekürzt. Die Struktur (Namen, Pfade, Parameter,
@@ -24,7 +24,7 @@ Header, DOM-Merkmale) ist vollständig.
 |---|---|---|
 | Web-Session | `https://<host>/iserv/...` | HTTP-Cookies (`IServSession`, `IServSAT`, `IServSATId`) nach dem Login-Handshake |
 | Auth-Handshake | `/iserv/auth/login`, `/iserv/auth/auth`, `/iserv/app/authentication/redirect` | Form-Login + OAuth2/OIDC-artiger Authorization-Code-Flow mit `state`-JWT |
-| Messenger (Matrix) | `/iserv/messenger/authenticate`, `/_matrix/...` | POST nach dem Web-Login liefert `access_token` (Bearer) — siehe `API_DOCUMENTATION.md` |
+| Messenger (Matrix) | `/iserv/messenger/authenticate`, `/_matrix/...` | POST nach dem Web-Login liefert `access_token` (Bearer) — siehe `docs/mcp-tools.md` |
 | Aufgabenmodul | `/iserv/exercise/...` | einfache cookie-authentifizierte **GET**-Requests, Antworten sind serverseitig gerenderte **HTML**-Seiten (kein JSON-API für Listen/Detail beobachtet); zusätzlich CSV-Export |
 
 Basis-URL im Beispiel: `https://are-intern.de`. Alle iServ-Pfade liegen unter
@@ -100,7 +100,7 @@ Antwort: `200 text/html` — die Login-Seite mit dem Formular
 **Wichtig für Clients:** Man muss `_target_path` nicht selbst konstruieren.
 Reicht man es nicht mit, funktioniert der gleiche Flow; der Server hängt die
 Authorization-URL dann an den Portal-Abruf an (siehe Schritt "Portal-Abruf"
-und die Meta-Refresh-Auswertung in `iserv_messenger_rooms.login()`).
+und die Meta-Refresh-Auswertung in `iserv_mcp.messenger.login()`).
 
 ### Schritt 1: Credentials per Form-POST senden
 
@@ -151,7 +151,7 @@ Set-Cookie: IServAuthSID=<wert>; expires=...; Max-Age=2678400; path=/iserv/auth;
 **Wichtig:** HTTP-Clients wie `requests` folgen Meta-Refresh **nicht**
 automatisch. Der `url=`-Parameter muss per Regex aus dem HTML extrahiert und
 manuell per GET aufgerufen werden (genau so macht es `login()` in
-`iserv_messenger_rooms.py`: `re.search(r"url=([^\"'\s>]+)", html)`).
+`src/iserv_mcp/messenger.py`: `re.search(r"url=([^\"'\s>]+)", html)`).
 
 ### Schritt 3: Code an der redirect_uri einlösen
 
@@ -374,15 +374,15 @@ In der Aufzeichnung zusätzlich (Rahmenwerk, nicht aufgabenbezogen):
 
 Der MCP-Server implementiert genau diesen Flow read-only:
 
-- `iserv_messenger_rooms.login()` führt den Handshake aus Abschnitt 2 aus
+- `iserv_mcp.messenger.login()` führt den Handshake aus Abschnitt 2 aus
   (inkl. Meta-Refresh-Auswertung und Cookie-Prüfung).
-- Das neue Modul `iserv_homework.py` ruft die Endpunkte aus Abschnitt 3 ab
+- Das Modul `src/iserv_mcp/homework.py` ruft die Endpunkte aus Abschnitt 3 ab
   und parst die HTML-Antworten (Listen-Tabelle `#crud-table`, Detail-Panels)
   mit einem stdlib-`HTMLParser`.
-- Das MCP-Tool **`homework`** in `iserv_mcp_server.py` kapselt das als
+- Das MCP-Tool **`homework`** in `src/iserv_mcp/server.py` kapselt das als
   read-only Tool; Zeitstempel werden wie überall im Server als ISO-8601 UTC
   mit `Z`-Suffix ausgegeben.
 
-Verifikation der Dokumentation: `python analysis/validate_api_docs.py`
+Verifikation der Dokumentation: `python scripts/validate_api_docs.py`
 startet einen lokalen Mock-iServ, der exakt die oben dokumentierten Endpunkte
 und DOM-Strukturen liefert, und prüft Handshake + Aufgabenabruf simuliert.

@@ -3,7 +3,7 @@
 from a HAR browser recording.
 
 Usage:
-    python analysis/extract_har.py [path/to/recording.har] [output.txt]
+    python scripts/extract_har.py [path/to/recording.har] [output.txt]
 
 Defaults: reads the HAR path from the command line (the file attached to the
 task); without arguments it refuses to guess paths outside this repository.
@@ -61,7 +61,7 @@ def main() -> int:
     if not har_path.is_file():
         print(f"HAR file not found: {har_path}", file=sys.stderr)
         return 2
-    out_path = Path(sys.argv[2]) if len(sys.argv) > 2 else REPO / "analysis" / "flow_overview.txt"
+    out_path = Path(sys.argv[2]) if len(sys.argv) > 2 else REPO / "scripts" / "flow_overview.txt"
 
     with har_path.open("r", encoding="utf-8") as handle:
         har = json.load(handle)

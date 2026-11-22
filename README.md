@@ -13,7 +13,21 @@ Eine REST-API oder ein separater Proxy ist nicht erforderlich.
 ## Installation
 
 ```powershell
-python -m pip install -r requirements.txt
+python -m pip install -e .[dev]
+```
+
+Der Schalter `-e` installiert das Paket editierbar aus `src/` (dev-Modus);
+`[dev]` enthält zusätzlich die Test-Abhängigkeiten (pytest). Wer nur den
+Server betreiben möchte, kann alternativ `python -m pip install .` verwenden.
+
+## Projektstruktur
+
+```text
+src/iserv_mcp/   Paket-Code (server, messenger, homework, http, config)
+tests/           pytest-Tests (test_server, test_messenger, test_homework, test_http)
+scripts/         Hilfsskripte (mock_iserv, simulate_mcp_requests, validate_api_docs, extract_har)
+docs/            Dokumentation (mcp-tools.md, iserv-web-api.md)
+research/        lokale Livecheck-Artefakte, nicht versioniert (siehe .gitignore)
 ```
 
 ## Konfiguration
@@ -59,7 +73,7 @@ Start ein selbst signiertes Zertifikat und einen privaten Schlüssel in
 ### Timeouts & Retry für iServ-Requests (optional)
 
 Alle Upstream-Requests laufen über eine gemeinsame HTTP-Schicht
-(`iserv_http.py`) mit getrennten Connect-/Read-Timeouts, Retry mit
+(`src/iserv_mcp/http.py`) mit getrennten Connect-/Read-Timeouts, Retry mit
 exponentiellem Backoff bei transienten Fehlern (5xx, ConnectionError,
 Timeout — nie bei 4xx), einer harten Maximalzeit pro Request und einem
 begrenzten Thread-Pool für unabhängige Requests:
@@ -82,7 +96,7 @@ $env:ISERV_USERNAME = "benutzername"
 $env:ISERV_PASSWORD = "passwort"
 $env:MCP_API_TOKEN = "ein-langer-zufälliger-token"
 
-python .\iserv_mcp_server.py
+python -m iserv_mcp
 ```
 
 Standardmäßig ist der MCP-Endpunkt:
@@ -98,7 +112,7 @@ Für lokales HTTP ohne TLS:
 
 ```powershell
 $env:MCP_TLS_ENABLED = "false"
-python .\iserv_mcp_server.py
+python -m iserv_mcp
 ```
 
 Eigene Zertifikate verwenden:
@@ -106,7 +120,7 @@ Eigene Zertifikate verwenden:
 ```powershell
 $env:MCP_TLS_CERTFILE = "C:\Zertifikate\iserv-mcp.crt"
 $env:MCP_TLS_KEYFILE = "C:\Zertifikate\iserv-mcp.key"
-python .\iserv_mcp_server.py
+python -m iserv_mcp
 ```
 
 Bei selbst signierten Zertifikaten muss der MCP-Client das Zertifikat
@@ -263,7 +277,9 @@ lesenden Text.
   verwenden.
 
 Weitere technische Details stehen in
-[`API_DOCUMENTATION.md`](API_DOCUMENTATION.md).
+[`docs/mcp-tools.md`](docs/mcp-tools.md). Die zugrunde liegende iServ-Web-API
+des Aufgabenmoduls ist in [`docs/iserv-web-api.md`](docs/iserv-web-api.md)
+dokumentiert.
 
 ## Docker
 

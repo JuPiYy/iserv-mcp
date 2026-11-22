@@ -5,7 +5,6 @@ from __future__ import annotations
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 import json
-import os
 import re
 import threading
 import time
@@ -13,7 +12,8 @@ from urllib.parse import quote, urljoin, urlparse
 
 import requests
 
-import iserv_http
+from iserv_mcp import config
+from iserv_mcp import http as iserv_http
 
 
 # Default time window (in hours) applied by the messenger tools when the
@@ -49,13 +49,7 @@ _displayname_lookup_lock = threading.Lock()
 
 def displayname_cache_ttl() -> float:
     """TTL of the displayname cache in seconds (env-overridable)."""
-    raw = os.environ.get("ISERV_DISPLAYNAME_CACHE_TTL")
-    if raw is None or not raw.strip():
-        return DEFAULT_DISPLAYNAME_CACHE_TTL_SECONDS
-    try:
-        return float(raw)
-    except (TypeError, ValueError):
-        return DEFAULT_DISPLAYNAME_CACHE_TTL_SECONDS
+    return config.env_float("ISERV_DISPLAYNAME_CACHE_TTL", DEFAULT_DISPLAYNAME_CACHE_TTL_SECONDS)
 
 
 def clear_displayname_cache() -> None:

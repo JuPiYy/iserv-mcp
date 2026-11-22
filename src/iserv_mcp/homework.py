@@ -16,7 +16,7 @@ engineered from a browser recording and documented in
   ``/iserv/fs/download/exercise-dl/{fileId}/{name}`` (download).
 
 The session must already be web-authenticated (see ``login`` in
-``iserv_messenger_rooms``); no Matrix token is needed here. All timestamps
+``iserv_mcp.messenger``); no Matrix token is needed here. All timestamps
 in the returned dicts are ISO-8601 UTC with a "Z" suffix, like the messenger
 tools. HTML is parsed with a small stdlib ``html.parser`` based tree — no
 third-party dependency.
@@ -32,8 +32,8 @@ from urllib.parse import urljoin, urlparse
 
 import requests
 
-import iserv_http
-from iserv_messenger_rooms import format_utc_timestamp, parse_iso8601
+from iserv_mcp import http as iserv_http
+from iserv_mcp.messenger import format_utc_timestamp, parse_iso8601
 
 
 # List endpoints of the exercise module, by status label.

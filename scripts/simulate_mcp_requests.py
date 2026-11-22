@@ -2,8 +2,8 @@
 """Simulated MCP requests against a local server with plausibility checks.
 
 Starts
-  1. a mock iServ backend (analysis/mock_iserv.py) on 127.0.0.1, and
-  2. the REAL MCP server (iserv_mcp_server.py) as a local subprocess
+  1. a mock iServ backend (scripts/mock_iserv.py) on 127.0.0.1, and
+  2. the REAL MCP server (module iserv_mcp) as a local subprocess
      (plain HTTP, bearer token),
 
 then performs real MCP-over-HTTP requests (initialize, tools/list,
@@ -11,7 +11,7 @@ tools/call homework with several argument sets) and checks that the
 results are plausible (schema, values, error codes, no credential leaks).
 
 Usage:
-    python analysis/simulate_mcp_requests.py
+    python scripts/simulate_mcp_requests.py
 
 Exit code 0 = all plausibility checks passed.
 """
@@ -33,7 +33,7 @@ from mcp.client.streamable_http import streamablehttp_client
 
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO))
-sys.path.insert(0, str(REPO / "analysis"))
+sys.path.insert(0, str(REPO / "scripts"))
 
 from mock_iserv import make_mock_server  # noqa: E402
 
@@ -177,9 +177,9 @@ def main() -> int:
         "MCP_TLS_ENABLED": "false",
     }
     # server logs go to a file (an unread PIPE would block the child once full)
-    log_file = open(REPO / "analysis" / "_mcp_server.log", "w", encoding="utf-8")
+    log_file = open(REPO / "scripts" / "_mcp_server.log", "w", encoding="utf-8")
     proc = subprocess.Popen(
-        [sys.executable, str(REPO / "iserv_mcp_server.py")],
+        [sys.executable, "-m", "iserv_mcp"],
         cwd=REPO, env=env, stdout=log_file, stderr=subprocess.STDOUT,
     )
     try:
@@ -195,7 +195,7 @@ def main() -> int:
                 time.sleep(0.2)
         if not up:
             log_file.flush()
-            out = (REPO / "analysis" / "_mcp_server.log").read_text(encoding="utf-8", errors="replace")
+            out = (REPO / "scripts" / "_mcp_server.log").read_text(encoding="utf-8", errors="replace")
             print("MCP server failed to start:\n", out[-3000:])
             return 1
         print(f"MCP server: http://127.0.0.1:{mcp_port}/mcp (bearer auth)")

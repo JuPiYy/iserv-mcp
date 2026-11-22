@@ -1,18 +1,18 @@
 #!/usr/bin/env python3
 """Validate docs/iserv-web-api.md with simulated requests.
 
-Runs a local mock iServ (analysis/mock_iserv.py, 127.0.0.1 only) that
+Runs a local mock iServ (scripts/mock_iserv.py, 127.0.0.1 only) that
 implements exactly the documented endpoints, then performs the documented
 auth handshake step by step with ``requests`` and asserts every documented
 detail (status codes, Location headers, Set-Cookie names, meta-refresh
 url, exercise list/detail DOM fields, filter query params).
 
-If the real client module ``iserv_homework`` is importable, the script
+If the real client module ``iserv_mcp.homework`` is importable, the script
 additionally fetches homework through it against the mock and compares the
 parsed result with the mock's fixture data.
 
 Usage:
-    python analysis/validate_api_docs.py
+    python scripts/validate_api_docs.py
 
 Exit code 0 = all checks passed, 1 = at least one check failed.
 """
@@ -28,8 +28,8 @@ from urllib.parse import parse_qs, urljoin, urlparse
 import requests
 
 REPO = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(REPO))
-sys.path.insert(0, str(REPO / "analysis"))
+sys.path.insert(0, str(REPO / "src"))
+sys.path.insert(0, str(REPO / "scripts"))
 
 from mock_iserv import (  # noqa: E402
     CLIENT_ID,
@@ -187,11 +187,11 @@ def exercise_checks(session: requests.Session, base: str) -> None:
 
 
 def homework_module_checks(session: requests.Session, base: str) -> None:
-    print("== 3. real client module (iserv_homework) against the documented API ==")
+    print("== 3. real client module (iserv_mcp.homework) against the documented API ==")
     try:
-        import iserv_homework
+        import iserv_mcp.homework as iserv_homework
     except ImportError:
-        print("  [SKIP] iserv_homework not implemented yet")
+        print("  [SKIP] iserv_mcp.homework is not importable")
         return
 
     # current
