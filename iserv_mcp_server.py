@@ -29,6 +29,8 @@ from urllib.parse import quote, urlparse
 import anyio
 import requests
 from cryptography import x509
+
+import iserv_http
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 from cryptography.x509.oid import NameOID
@@ -56,6 +58,11 @@ from iserv_homework import (
 
 
 MAX_MEDIA_BYTES = 10 * 1024 * 1024
+
+# Media downloads may take longer per read than API calls (up to 10 MiB,
+# streamed in 64 KiB chunks); the connect timeout and the retry/backoff
+# behaviour come from iserv_http (issue #24).
+MEDIA_READ_TIMEOUT = float(os.environ.get("ISERV_MEDIA_READ_TIMEOUT", "30").strip() or 30)
 
 
 class IservMcpError(RuntimeError):
@@ -299,8 +306,12 @@ def _download_media_content(
         f"{base_url}/_matrix/media/v3/download/"
         f"{quote(parsed.netloc, safe='')}/{quote(media_id, safe='')}"
     )
-    response = session.get(
-        endpoint, headers=matrix_headers(auth), stream=True, timeout=60
+    response = iserv_http.get(
+        session,
+        endpoint,
+        headers=matrix_headers(auth),
+        stream=True,
+        timeout=(iserv_http.CONNECT_TIMEOUT, MEDIA_READ_TIMEOUT),
     )
     try:
         response.raise_for_status()
@@ -529,10 +540,11 @@ def messages(
         until_value = parse_iso8601(until, "until") if until else None
         results: list[dict[str, Any]] = []
         with authenticated_session() as (session, auth, base_url):
-            for room_id in room_ids:
+
+            def _fetch_room(room_id: str) -> dict[str, Any]:
                 try:
                     room = find_room_by_id(session, auth, base_url, room_id)
-                    results.append({
+                    return {
                         "room_id": room_id,
                         "room_name": room[0],
                         "messages": get_last_messages(
@@ -544,14 +556,19 @@ def messages(
                             until_value,
                             window_hours=window,
                         ),
-                    })
+                    }
                 except ValueError as error:
-                    results.append({
+                    return {
                         "room_id": room_id,
                         "room_name": None,
                         "messages": [],
                         "error": {"code": "invalid_room", "message": str(error)},
-                    })
+                    }
+
+            # Independent per-room fetches run on a bounded thread pool
+            # (issue #24); pool.map keeps the result order aligned with
+            # room_ids, and a failing room still only affects its own entry.
+            results = iserv_http.run_parallel(_fetch_room, room_ids)
         return results
     except IservMcpError as error:
         return _error(error)

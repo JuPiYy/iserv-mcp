@@ -9,6 +9,8 @@ from urllib.parse import quote, urljoin, urlparse
 
 import requests
 
+import iserv_http
+
 
 # Default time window (in hours) applied by the messenger tools when the
 # caller passes neither an explicit "since" nor "until" parameter.
@@ -89,18 +91,18 @@ def normalize_host(value: str) -> str:
 def login(session: requests.Session, base_url: str, username: str, password: str) -> None:
     login_url = urljoin(base_url, "/iserv/auth/login")
     home_url = urljoin(base_url, "/iserv/")
-    session.get(login_url, timeout=20)
-    response = session.post(
+    iserv_http.get(session, login_url)
+    response = iserv_http.post(
+        session,
         login_url,
         data={"_username": username, "_password": password},
         allow_redirects=True,
-        timeout=20,
     )
     response.raise_for_status()
     if "Anmeldung fehlgeschlagen" in response.text:
         raise RuntimeError("Anmeldung fehlgeschlagen. Benutzername oder Passwort prüfen.")
 
-    home = session.get(home_url, allow_redirects=True, timeout=20)
+    home = iserv_http.get(session, home_url, allow_redirects=True)
     home.raise_for_status()
     if "Anmeldung fehlgeschlagen" in home.text:
         raise RuntimeError("Die iServ-Sitzung wurde nicht authentifiziert.")
@@ -108,7 +110,7 @@ def login(session: requests.Session, base_url: str, username: str, password: str
     refresh = re.search(r"url=([^\"'\s>]+)", home.text, re.IGNORECASE)
     if refresh:
         redirect_url = urljoin(home.url, refresh.group(1).replace("&amp;", "&"))
-        redirected = session.get(redirect_url, allow_redirects=True, timeout=20)
+        redirected = iserv_http.get(session, redirect_url, allow_redirects=True)
         redirected.raise_for_status()
 
     if not any(
@@ -124,10 +126,10 @@ def login(session: requests.Session, base_url: str, username: str, password: str
 def authenticate_messenger(
     session: requests.Session, base_url: str
 ) -> dict[str, str]:
-    response = session.post(
+    response = iserv_http.post(
+        session,
         urljoin(base_url, "/iserv/messenger/authenticate"),
         headers={"Origin": base_url},
-        timeout=20,
     )
     response.raise_for_status()
     data = response.json()
@@ -153,10 +155,10 @@ def matrix_get(
     path: str,
     **kwargs: object,
 ) -> dict:
-    response = session.get(
+    response = iserv_http.get(
+        session,
         urljoin(matrix_base_url, path),
         headers=matrix_headers(auth),
-        timeout=30,
         **kwargs,
     )
     response.raise_for_status()
@@ -170,11 +172,11 @@ def resolve_display_names(
 ) -> dict[str, str]:
     if not user_ids:
         return {}
-    response = session.post(
+    response = iserv_http.post(
+        session,
         urljoin(base_url, "/iserv/messenger/api/lookup/account"),
         json={"identifiers": sorted(user_ids)},
         headers={"Origin": base_url, "Accept": "application/json"},
-        timeout=30,
     )
     response.raise_for_status()
     accounts = response.json().get("accounts", {})
@@ -263,12 +265,19 @@ def named_rooms(
 ) -> list[tuple[str, str]]:
     joined = data.get("rooms", {}).get("join", {})
     member_ids_by_room: dict[str, set[str]] = {}
+    # Independent member fetches (one per unnamed room) run on a bounded
+    # thread pool instead of sequentially (issue #24).
+    rooms_needing_fetch: list[str] = []
     for room_id, room_data in joined.items():
         member_ids = room_member_ids(room_data, auth["user_id"])
-        if not explicit_room_name(room_data):
-            member_ids = member_ids or fetch_room_member_ids(
-                session, matrix_base_url, auth, room_id
-            )
+        if not explicit_room_name(room_data) and not member_ids:
+            rooms_needing_fetch.append(room_id)
+        member_ids_by_room[room_id] = member_ids
+    fetched = iserv_http.run_parallel(
+        lambda room_id: fetch_room_member_ids(session, matrix_base_url, auth, room_id),
+        rooms_needing_fetch,
+    )
+    for room_id, member_ids in zip(rooms_needing_fetch, fetched):
         member_ids_by_room[room_id] = member_ids
     all_member_ids = {
         member_id for member_ids in member_ids_by_room.values() for member_id in member_ids
@@ -443,9 +452,10 @@ def resolve_replies(
     }
     resolved: dict[str, dict] = {}
     sender_ids: set[str] = set()
-    for event_id in reply_ids:
+
+    def _fetch_reply_event(event_id: str) -> tuple[str, dict | None]:
         try:
-            event = matrix_get(
+            return event_id, matrix_get(
                 session,
                 matrix_base_url,
                 auth,
@@ -453,6 +463,11 @@ def resolve_replies(
                 f"{quote(event_id, safe='')}",
             )
         except requests.RequestException:
+            return event_id, None
+
+    # Independent reply-event fetches run on a bounded thread pool (issue #24).
+    for event_id, event in iserv_http.run_parallel(_fetch_reply_event, sorted(reply_ids)):
+        if event is None:
             continue
         sender = event.get("sender")
         if sender:
@@ -627,11 +642,10 @@ def get_unread_messages(
             ),
         },
     )
-    rooms: list[dict] = []
-    for room_id, room_data in data.get("rooms", {}).get("join", {}).items():
+    def _process_room(room_id: str, room_data: dict) -> dict | None:
         count = room_data.get("unread_notifications", {}).get("notification_count", 0)
         if not count:
-            continue
+            return None
         name = explicit_room_name(room_data)
         if not name:
             member_ids = room_member_ids(room_data, auth["user_id"])
@@ -674,7 +688,7 @@ def get_unread_messages(
             if event.get("type") == "m.room.message" and event.get("sender"):
                 sender_ids.add(event.get("sender"))
         if not messages:
-            continue
+            return None
         _mark_referenced_event_ids(messages)
         display_names = resolve_display_names(session, matrix_base_url, sender_ids)
         for _, message in messages:
@@ -683,17 +697,27 @@ def get_unread_messages(
             )
         room_messages = [message for _, message in messages]
         resolve_replies(session, matrix_base_url, auth, room_messages, room)
-        rooms.append(
-            {
-                "room_id": room_id,
-                "room_name": name,
-                "messages": sorted(
-                    room_messages,
-                    key=lambda message: message["sent_at"] or "",
-                    reverse=True,
-                ),
-            }
+        return {
+            "room_id": room_id,
+            "room_name": name,
+            "messages": sorted(
+                room_messages,
+                key=lambda message: message["sent_at"] or "",
+                reverse=True,
+            ),
+        }
+
+    joined = data.get("rooms", {}).get("join", {})
+    # Independent per-room work (member fetches, display names, replies)
+    # runs on a bounded thread pool instead of sequentially (issue #24);
+    # pool.map keeps the input order, so the result stays deterministic.
+    rooms: list[dict] = [
+        processed
+        for processed in iserv_http.run_parallel(
+            lambda item: _process_room(*item), list(joined.items())
         )
+        if processed is not None
+    ]
     return sorted(
         rooms,
         key=lambda room: room["messages"][0]["sent_at"] or "",
