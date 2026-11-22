@@ -23,6 +23,8 @@ from __future__ import annotations
 
 import html
 import re
+import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
@@ -376,6 +378,18 @@ class MockIservHandler(BaseHTTPRequestHandler):
     def log_message(self, *args):  # keep test output quiet
         pass
 
+    def _log_request(self) -> None:
+        """Append (monotonic time, method, path+query) to server.request_log."""
+        log = getattr(self.server, "request_log", None)
+        if log is not None:
+            with getattr(self.server, "request_lock", threading.Lock()):
+                log.append((time.monotonic(), self.command, self.path))
+
+    def _simulate_rtt(self) -> None:
+        delay = getattr(self.server, "request_delay", 0.0)
+        if delay:
+            time.sleep(delay)
+
     def _send(self, status: int, body: bytes, content_type: str = "text/html; charset=utf-8",
               headers: list[tuple[str, str]] | None = None) -> None:
         self.send_response(status)
@@ -406,6 +420,8 @@ class MockIservHandler(BaseHTTPRequestHandler):
 
     # -- routing ----------------------------------------------------------
     def do_GET(self) -> None:  # noqa: N802
+        self._log_request()
+        self._simulate_rtt()
         parsed = urlparse(self.path)
         path = parsed.path
         query = parse_qs(parsed.query)
@@ -491,6 +507,8 @@ class MockIservHandler(BaseHTTPRequestHandler):
         self._send(404, b"not found")
 
     def do_POST(self) -> None:  # noqa: N802
+        self._log_request()
+        self._simulate_rtt()
         parsed = urlparse(self.path)
         length = int(self.headers.get("Content-Length", "0"))
         body = self.rfile.read(length).decode("utf-8", "replace")
@@ -533,8 +551,18 @@ def _filter(exercises: list[dict], query: dict) -> list[dict]:
     return result
 
 
-def make_mock_server(port: int = 0) -> ThreadingHTTPServer:
+def make_mock_server(port: int = 0, *, request_delay: float = 0.0) -> ThreadingHTTPServer:
+    """Start a mock iServ server (does not serve yet).
+
+    ``request_delay`` simulates a per-request RTT in seconds (default 0).
+    Every request is appended to ``server.request_log`` as
+    ``(monotonic_time, method, path_with_query)`` — handy for counting
+    upstream requests and measuring wall time per tool call.
+    """
     server = ThreadingHTTPServer((HOST, port), MockIservHandler)
+    server.request_log = []  # type: ignore[attr-defined]
+    server.request_lock = threading.Lock()  # type: ignore[attr-defined]
+    server.request_delay = request_delay  # type: ignore[attr-defined]
     return server
 
 

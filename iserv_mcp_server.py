@@ -677,8 +677,8 @@ def homework(
             to the tag id via the list page's filter[tag][] select.
             Unknown tag -> error code invalid_tag.
         include_details (optional): when true, the detail page of every
-            returned exercise is fetched and merged into the entry
-            (default false).
+            returned exercise is fetched (in parallel with a bounded
+            thread pool) and merged into the entry (default false).
         limit (optional): maximum number of entries returned, integer
             >= 1 (default 100).
 
