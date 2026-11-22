@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 import json
 import os
@@ -17,6 +18,10 @@ import requests
 # caller passes neither an explicit "since" nor "until" parameter.
 # 0 (or a negative value) disables the default window.
 DEFAULT_MESSAGE_WINDOW_HOURS = 24.0
+
+# Maximum number of parallel GETs used to fetch reply events that are not
+# already available locally (bounded thread pool, Issue #18).
+REPLY_FETCH_MAX_WORKERS = 8
 
 
 # ---------------------------------------------------------------------------
@@ -145,7 +150,7 @@ def parse_iso8601(value: str, field_name: str) -> datetime:
         parsed = datetime.fromisoformat(value.strip().replace("Z", "+00:00"))
     except (AttributeError, TypeError, ValueError) as error:
         raise ValueError(
-            f"'{field_name}' muss ein gültiger ISO-8601-Zeitstempel sein."
+            f"'{field_name}' muss ein gÃ¼ltiger ISO-8601-Zeitstempel sein."
         ) from error
     if parsed.tzinfo is None or parsed.utcoffset() is None:
         raise ValueError(f"'{field_name}' muss eine Zeitzone enthalten.")
@@ -158,7 +163,7 @@ def normalize_host(value: str) -> str:
         value = "https://" + value
     parsed = urlparse(value)
     if not parsed.netloc:
-        raise ValueError("Ungültige iServ-URL")
+        raise ValueError("UngÃ¼ltige iServ-URL")
     return f"{parsed.scheme}://{parsed.netloc}"
 
 
@@ -174,7 +179,7 @@ def login(session: requests.Session, base_url: str, username: str, password: str
     )
     response.raise_for_status()
     if "Anmeldung fehlgeschlagen" in response.text:
-        raise RuntimeError("Anmeldung fehlgeschlagen. Benutzername oder Passwort prüfen.")
+        raise RuntimeError("Anmeldung fehlgeschlagen. Benutzername oder Passwort prÃ¼fen.")
 
     home = session.get(home_url, allow_redirects=True, timeout=20)
     home.raise_for_status()
@@ -192,7 +197,7 @@ def login(session: requests.Session, base_url: str, username: str, password: str
         for name in ("IServSAT", "IServSATId", "IServSession")
     ):
         raise RuntimeError(
-            "Keine iServ-Sitzung erkannt. Die Schule könnte einen abweichenden "
+            "Keine iServ-Sitzung erkannt. Die Schule kÃ¶nnte einen abweichenden "
             "Login, SSO, CAPTCHA oder 2FA verwenden."
         )
 
@@ -210,7 +215,7 @@ def authenticate_messenger(
     required = ("access_token", "user_id", "home_server")
     missing = [key for key in required if not data.get(key)]
     if missing:
-        message = data.get("message", "Unvollständige Messenger-Antwort")
+        message = data.get("message", "UnvollstÃ¤ndige Messenger-Antwort")
         raise RuntimeError(f"{message}; fehlend: {', '.join(missing)}")
     return data
 
@@ -542,7 +547,8 @@ def fetch_reply_events(
     reply_ids: set[str],
     room_id: str,
 ) -> tuple[dict[str, dict], set[str]]:
-    """Fetch referenced reply events (one GET per event).
+    """Fetch referenced reply events (one GET per event) with a bounded
+    thread pool (at most REPLY_FETCH_MAX_WORKERS in parallel, Issue #18).
 
     Events that cannot be fetched are skipped (unchanged behaviour).
     Returns (resolved event_id -> event, sender ids of the reply events) so
@@ -550,9 +556,13 @@ def fetch_reply_events(
     """
     resolved: dict[str, dict] = {}
     sender_ids: set[str] = set()
-    for event_id in reply_ids:
+    ids = sorted(reply_ids)
+    if not ids:
+        return resolved, sender_ids
+
+    def _fetch(event_id: str) -> tuple[str, dict | None]:
         try:
-            event = matrix_get(
+            return event_id, matrix_get(
                 session,
                 matrix_base_url,
                 auth,
@@ -560,11 +570,17 @@ def fetch_reply_events(
                 f"{quote(event_id, safe='')}",
             )
         except requests.RequestException:
-            continue
-        sender = event.get("sender")
-        if sender:
-            sender_ids.add(sender)
-        resolved[event_id] = event
+            return event_id, None
+
+    workers = min(REPLY_FETCH_MAX_WORKERS, len(ids))
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        for event_id, event in pool.map(_fetch, ids):
+            if event is None:
+                continue
+            sender = event.get("sender")
+            if sender:
+                sender_ids.add(sender)
+            resolved[event_id] = event
     return resolved, sender_ids
 
 
@@ -592,12 +608,42 @@ def resolve_replies(
     auth: dict[str, str],
     messages: list[dict],
     room: tuple[str, str],
+    known_events: dict[str, dict] | None = None,
 ) -> None:
-    """Resolve the reply_to references of the given messages in place."""
+    """Resolve the ``reply_to`` references of the given messages in place.
+
+    Reply targets that are already available locally (``known_events``, e.g.
+    the events fetched while paginating the room or the sync timeline) are
+    resolved WITHOUT any upstream request (Issue #18). Only the remaining
+    targets are fetched - in parallel with a bounded thread pool
+    (REPLY_FETCH_MAX_WORKERS) - via
+    ``GET /_matrix/client/v3/rooms/{roomId}/event/{eventId}``. A failing
+    fetch of a single event is skipped and leaves that message's
+    ``reply_to`` unchanged (``{"event_id": ...}``). All sender ids are then
+    passed ONCE to resolve_display_names (Issue #22 TTL cache makes this
+    O(1) Lookup-POSTs per tool call) before apply_resolved_replies runs.
+    """
     reply_ids = collect_reply_ids(messages)
-    resolved, sender_ids = fetch_reply_events(
-        session, matrix_base_url, auth, reply_ids, room[1]
-    )
+    if not reply_ids:
+        return
+    known_events = known_events or {}
+    resolved: dict[str, dict] = {}
+    sender_ids: set[str] = set()
+    missing_ids: set[str] = set()
+    for event_id in reply_ids:
+        event = known_events.get(event_id)
+        if event is not None:
+            resolved[event_id] = event
+            if isinstance(event.get("sender"), str):
+                sender_ids.add(event["sender"])
+        else:
+            missing_ids.add(event_id)
+    if missing_ids:
+        fetched, fetched_senders = fetch_reply_events(
+            session, matrix_base_url, auth, missing_ids, room[1]
+        )
+        resolved.update(fetched)
+        sender_ids |= fetched_senders
     display_names = resolve_display_names(session, matrix_base_url, sender_ids)
     apply_resolved_replies(messages, resolved, display_names)
 
@@ -649,6 +695,7 @@ def get_last_messages(
     since, until = resolve_time_window(since, until, window_hours, now=now)
     messages: list[tuple[str | None, dict]] = []
     sender_ids: set[str] = set()
+    events_by_id: dict[str, dict] = {}
     pagination_token: str | None = None
     while True:
         params: dict[str, object] = {
@@ -667,6 +714,11 @@ def get_last_messages(
         events = data.get("chunk", [])
         reached_lower_bound = False
         for event in events:
+            event_id = event.get("event_id")
+            if isinstance(event_id, str) and event_id:
+                # keep every fetched event so reply targets inside the
+                # fetched pages can be resolved without extra requests
+                events_by_id[event_id] = event
             timestamp = event.get("origin_server_ts")
             if not isinstance(timestamp, int):
                 continue
@@ -702,15 +754,37 @@ def get_last_messages(
     room_messages = [message for _, message in messages]
     # Bundle message senders and reply senders into ONE displayname lookup
     # (the cache makes repeated ids across calls free, see Issue #22).
-    resolved_replies, reply_sender_ids = fetch_reply_events(
-        session, matrix_base_url, auth, collect_reply_ids(room_messages), room[1]
-    )
+    # Reply senders of targets inside the fetched pages come from
+    # events_by_id (no extra requests); only truly missing reply targets
+    # are fetched once via the bounded pool (Issue #18) and added to the
+    # same lookup set, so the Lookup-POST stays O(1) per call.
+    reply_ids = collect_reply_ids(room_messages)
+    reply_sender_ids = {
+        event["sender"]
+        for reply_id in reply_ids
+        if (event := events_by_id.get(reply_id)) is not None
+        and isinstance(event.get("sender"), str)
+    }
+    missing_reply_ids = reply_ids - set(events_by_id)
+    if missing_reply_ids:
+        fetched, fetched_senders = fetch_reply_events(
+            session, matrix_base_url, auth, missing_reply_ids, room[1]
+        )
+        events_by_id.update(fetched)
+        reply_sender_ids |= fetched_senders
     display_names = resolve_display_names(
         session, matrix_base_url, sender_ids | reply_sender_ids
     )
     for _, message in messages:
         message["sender"] = display_names.get(message["sender"], message["sender"])
-    apply_resolved_replies(room_messages, resolved_replies, display_names)
+    resolve_replies(
+        session,
+        matrix_base_url,
+        auth,
+        room_messages,
+        room,
+        known_events=events_by_id,
+    )
 
     return sorted(
         room_messages,
@@ -779,6 +853,11 @@ def get_unread_messages(
             )
             lookup_ids.update(member_ids)
         events = room_data.get("timeline", {}).get("events", [])
+        known_events = {
+            event.get("event_id"): event
+            for event in events
+            if isinstance(event.get("event_id"), str) and event.get("event_id")
+        }
 
         marker = fully_read_event_id(room_data)
         if marker in {event.get("event_id") for event in events}:
@@ -811,18 +890,29 @@ def get_unread_messages(
             continue
         _mark_referenced_event_ids(messages)
         room_messages = [message for _, message in messages]
-        resolved_replies, reply_sender_ids = fetch_reply_events(
-            session, matrix_base_url, auth, collect_reply_ids(room_messages), room_id
-        )
         lookup_ids.update(sender_ids)
-        lookup_ids.update(reply_sender_ids)
+        # Reply senders of targets already present in the sync timeline join
+        # the single batched lookup POST without any request; only truly
+        # missing reply targets are fetched once (bounded pool, Issue #18).
+        reply_ids = collect_reply_ids(room_messages)
+        for reply_id in reply_ids:
+            event = known_events.get(reply_id)
+            if event is not None and isinstance(event.get("sender"), str):
+                lookup_ids.add(event["sender"])
+        missing_reply_ids = reply_ids - set(known_events)
+        if missing_reply_ids:
+            fetched, fetched_senders = fetch_reply_events(
+                session, matrix_base_url, auth, missing_reply_ids, room_id
+            )
+            known_events.update(fetched)
+            lookup_ids.update(fetched_senders)
         pending.append(
             {
                 "room_id": room_id,
                 "name": name,
                 "member_ids": member_ids,
                 "messages": messages,
-                "resolved_replies": resolved_replies,
+                "known_events": known_events,
             }
         )
 
@@ -846,8 +936,13 @@ def get_unread_messages(
             message["sender"] = display_names.get(
                 message["sender"], message["sender"]
             )
-        apply_resolved_replies(
-            room_messages, entry["resolved_replies"], display_names
+        resolve_replies(
+            session,
+            matrix_base_url,
+            auth,
+            room_messages,
+            (name, room_id),
+            known_events=entry["known_events"],
         )
         rooms.append(
             {
