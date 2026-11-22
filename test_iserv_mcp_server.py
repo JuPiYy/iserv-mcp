@@ -103,6 +103,14 @@ def test_tool_schemas_are_read_only() -> None:
 
 
 def test_situational_context_has_clock_and_unread_status(monkeypatch) -> None:
+    def forbidden_full_resolution(*_args: Any, **_kwargs: Any) -> Any:
+        raise AssertionError(
+            "context darf nicht die volle unread-Auflösung (get_unread_messages) nutzen"
+        )
+
+    monkeypatch.setattr(
+        iserv_mcp_server, "get_unread_messages", forbidden_full_resolution
+    )
     monkeypatch.setattr(
         iserv_mcp_server,
         "authenticated_session",
@@ -110,25 +118,39 @@ def test_situational_context_has_clock_and_unread_status(monkeypatch) -> None:
             object(),
             {},
             "https://example.test",
-            unread=[
-                {
-                    "room_id": "!raum:server",
-                    "room_name": "Raum",
-                    "messages": [
-                        {
-                            "sender": "Max",
-                            "body": "Hallo",
-                            "sent_at": "2026-11-19T10:00:00Z",
-                        }
-                    ],
-                }
-            ],
+            count=1,
         ),
     )
     payload = _call_tool_text("context", {})
     assert '"unread_available": true' in payload
     assert '"unread_count": 1' in payload
     assert '"current_date": "' in payload
+
+
+def test_context_reports_structured_error_without_hard_failure(
+    monkeypatch,
+) -> None:
+    class FailingContext:
+        def __enter__(self) -> Any:
+            raise IservMcpError(
+                "Die iServ-Anfrage ist fehlgeschlagen.", code="upstream_error"
+            )
+
+        def __exit__(self, *_args: Any) -> bool:
+            return False
+
+    monkeypatch.setattr(
+        iserv_mcp_server, "authenticated_session", lambda: FailingContext()
+    )
+    payload = _call_tool_text("context", {})
+    # Clock-Felder sind immer da, unread-Felder null + error-Objekt statt hartem Fehler
+    assert '"current_date": "' in payload
+    assert '"current_time": "' in payload
+    assert '"weekday": "' in payload
+    assert '"timezone"' in payload
+    assert '"unread_available": null' in payload
+    assert '"unread_count": null' in payload
+    assert '"code": "upstream_error"' in payload
 
 
 def test_missing_credentials_are_reported_as_structured_errors(monkeypatch) -> None:
@@ -871,6 +893,111 @@ def test_find_room_by_id_stays_compatible_with_single_sync(monkeypatch) -> None:
     assert calls == ["/_matrix/client/v3/sync", "/_matrix/client/v3/sync"]
 
 
+def _install_unread_count_backend(monkeypatch, sync_data: dict[str, Any]) -> list[tuple[str, Any]]:
+    calls: list[tuple[str, Any]] = []
+
+    def fake_matrix_get(
+        session: Any, base_url: str, auth: dict[str, str], path: str, **kwargs: Any
+    ) -> dict[str, Any]:
+        calls.append((path, kwargs.get("params")))
+        return sync_data
+
+    monkeypatch.setattr(iserv_messenger_rooms, "matrix_get", fake_matrix_get)
+
+    def forbidden(*_args: Any, **_kwargs: Any) -> Any:
+        raise AssertionError(
+            "leichte unread-Zahl darf keine Lookups/Member-Fetches/Replies ausloesen"
+        )
+
+    monkeypatch.setattr(iserv_messenger_rooms, "resolve_display_names", forbidden)
+    monkeypatch.setattr(iserv_messenger_rooms, "fetch_room_member_ids", forbidden)
+    monkeypatch.setattr(iserv_messenger_rooms, "resolve_replies", forbidden)
+    return calls
+
+
+def test_get_unread_count_uses_one_lightweight_sync(monkeypatch) -> None:
+    sync = {
+        "rooms": {
+            "join": {
+                "!a:server": {
+                    "unread_notifications": {"notification_count": 3},
+                    "timeline": {"events": [_event("$x", NOW - timedelta(hours=1))]},
+                },
+                "!b:server": {
+                    # Neuestes Event 30 h alt -> ausserhalb des Default-Fensters (24 h)
+                    "unread_notifications": {"notification_count": 2},
+                    "timeline": {"events": [_event("$y", NOW - timedelta(hours=30))]},
+                },
+                "!c:server": {
+                    "unread_notifications": {"notification_count": 0},
+                    "timeline": {"events": [_event("$z", NOW - timedelta(minutes=5))]},
+                },
+            }
+        }
+    }
+    calls = _install_unread_count_backend(monkeypatch, sync)
+
+    count = iserv_messenger_rooms.get_unread_count(
+        None, {"user_id": "@me:server"}, "https://matrix", now=NOW
+    )
+
+    assert count == 3  # nur !a:server liegt im Default-Fenster
+    assert len(calls) == 1  # exakt ein Sync, keine weiteren Requests
+    path, params = calls[0]
+    assert path == "/_matrix/client/v3/sync"
+    filter_obj = json.loads(params["filter"])
+    assert filter_obj["room"]["timeline"]["limit"] == 1
+    assert filter_obj["room"]["state"]["lazy_load_members"] is True
+
+
+def test_get_unread_count_explicit_since_includes_older_room(monkeypatch) -> None:
+    sync = {
+        "rooms": {
+            "join": {
+                "!a:server": {
+                    "unread_notifications": {"notification_count": 3},
+                    "timeline": {"events": [_event("$x", NOW - timedelta(hours=1))]},
+                },
+                "!b:server": {
+                    "unread_notifications": {"notification_count": 2},
+                    "timeline": {"events": [_event("$y", NOW - timedelta(hours=30))]},
+                },
+            }
+        }
+    }
+    _install_unread_count_backend(monkeypatch, sync)
+    auth = {"user_id": "@me:server"}
+
+    count = iserv_messenger_rooms.get_unread_count(
+        None, auth, "https://matrix", since=NOW - timedelta(hours=48), now=NOW
+    )
+    assert count == 5  # mit since=-48h zaehlt auch !b:server
+
+    count = iserv_messenger_rooms.get_unread_count(
+        None, auth, "https://matrix", now=NOW
+    )
+    assert count == 3
+
+
+def test_get_unread_count_window_hours_zero_counts_all_unread(monkeypatch) -> None:
+    sync = {
+        "rooms": {
+            "join": {
+                "!b:server": {
+                    "unread_notifications": {"notification_count": 2},
+                    "timeline": {"events": [_event("$y", NOW - timedelta(hours=30))]},
+                },
+            }
+        }
+    }
+    _install_unread_count_backend(monkeypatch, sync)
+
+    count = iserv_messenger_rooms.get_unread_count(
+        None, {"user_id": "@me:server"}, "https://matrix", window_hours=0, now=NOW
+    )
+    assert count == 2  # window_hours=0 deaktiviert das Default-Fenster
+
+
 def _mock_messenger(
     monkeypatch,
     *,
@@ -930,6 +1057,7 @@ def _context_manager(
     base_url: str,
     *,
     unread: list[dict[str, Any]] | None = None,
+    count: int | None = None,
 ):
     class Context:
         def __enter__(self):
@@ -940,11 +1068,17 @@ def _context_manager(
                 )
 
                 self.original = original
+            if count is not None:
+                original_count = iserv_mcp_server.get_unread_count
+                iserv_mcp_server.get_unread_count = lambda *_args, **_kwargs: count
+                self.original_count = original_count
             return session, auth, base_url
 
         def __exit__(self, *_args):
             if hasattr(self, "original"):
                 iserv_mcp_server.get_unread_messages = self.original
+            if hasattr(self, "original_count"):
+                iserv_mcp_server.get_unread_count = self.original_count
 
     return Context()
 
