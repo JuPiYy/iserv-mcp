@@ -21,7 +21,6 @@ import hmac
 import ipaddress
 import json
 import logging
-import os
 from pathlib import Path
 import re
 import threading
@@ -33,7 +32,8 @@ import anyio
 import requests
 from cryptography import x509
 
-import iserv_http
+from iserv_mcp import config
+from iserv_mcp import http as iserv_http
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 from cryptography.x509.oid import NameOID
@@ -41,7 +41,7 @@ from mcp.server.fastmcp import FastMCP
 from mcp.server.transport_security import TransportSecuritySettings
 from mcp.types import BlobResourceContents, EmbeddedResource, TextContent
 
-from iserv_messenger_rooms import (
+from iserv_mcp.messenger import (
     DEFAULT_MESSAGE_WINDOW_HOURS,
     authenticate_messenger,
     get_last_messages,
@@ -54,7 +54,7 @@ from iserv_messenger_rooms import (
     normalize_host,
     parse_iso8601,
 )
-from iserv_homework import (
+from iserv_mcp.homework import (
     DEFAULT_HOMEWORK_LIMIT,
     STATUS_LABELS,
     get_homework,
@@ -66,7 +66,7 @@ MAX_MEDIA_BYTES = 10 * 1024 * 1024
 # Media downloads may take longer per read than API calls (up to 10 MiB,
 # streamed in 64 KiB chunks); the connect timeout and the retry/backoff
 # behaviour come from iserv_http (issue #24).
-MEDIA_READ_TIMEOUT = float(os.environ.get("ISERV_MEDIA_READ_TIMEOUT", "30").strip() or 30)
+MEDIA_READ_TIMEOUT = float(config.env_str_stripped("ISERV_MEDIA_READ_TIMEOUT", "30") or 30)
 
 
 class IservMcpError(RuntimeError):
@@ -129,7 +129,7 @@ class BearerTokenMiddleware:
 
 
 def _required_environment(name: str) -> str:
-    value = os.environ.get(name, "").strip()
+    value = config.env_str_stripped(name)
     if not value:
         raise IservMcpError(
             f"{name} muss als Umgebungsvariable gesetzt sein.",
@@ -139,7 +139,7 @@ def _required_environment(name: str) -> str:
 
 
 def _environment_list(name: str) -> list[str]:
-    return [item.strip() for item in os.environ.get(name, "").split(",") if item.strip()]
+    return config.env_list(name)
 
 
 class _SseTeardownNoiseFilter(logging.Filter):
@@ -160,15 +160,10 @@ class _SseTeardownNoiseFilter(logging.Filter):
 
 
 def _transport_security_settings() -> TransportSecuritySettings:
-    enabled = os.environ.get("MCP_DNS_REBIND_PROTECTION", "true").strip().lower() not in {
-        "0",
-        "false",
-        "no",
-        "off",
-    }
+    enabled = config.env_flag("MCP_DNS_REBIND_PROTECTION", "true")
     allowed_hosts = _environment_list("MCP_ALLOWED_HOSTS")
     allowed_origins = _environment_list("MCP_ALLOWED_ORIGINS")
-    public_url = os.environ.get("MCP_PUBLIC_URL", "").strip()
+    public_url = config.env_str_stripped("MCP_PUBLIC_URL")
     if public_url:
         parsed = urlparse(public_url)
         if not parsed.scheme or not parsed.hostname:
@@ -180,7 +175,7 @@ def _transport_security_settings() -> TransportSecuritySettings:
         if public_origin not in allowed_origins:
             allowed_origins.append(public_origin)
     if enabled and not allowed_hosts:
-        host = os.environ.get("MCP_HOST", "127.0.0.1")
+        host = config.env_str("MCP_HOST", "127.0.0.1")
         if host in {"0.0.0.0", "::", ""}:
             # Wildcard-Bindung (z. B. Docker mit MCP_HOST=0.0.0.0): das Muster
             # "0.0.0.0:*" matcht keinen echten Host-Header eines Clients und
@@ -232,13 +227,7 @@ _session_cache_entry: "_SessionState | None" = None
 
 def _session_cache_ttl() -> float:
     """TTL of the session cache in seconds; <= 0 disables the cache."""
-    raw = os.environ.get("ISERV_SESSION_CACHE_TTL", "").strip()
-    if not raw:
-        return DEFAULT_SESSION_CACHE_TTL_SECONDS
-    try:
-        return float(raw)
-    except ValueError:
-        return DEFAULT_SESSION_CACHE_TTL_SECONDS
+    return config.env_float("ISERV_SESSION_CACHE_TTL", DEFAULT_SESSION_CACHE_TTL_SECONDS)
 
 
 class _SessionState:
@@ -605,9 +594,9 @@ def _download_media_content(
 
 mcp = FastMCP(
     "iServ Read-only",
-    host=os.environ.get("MCP_HOST", "127.0.0.1"),
-    port=int(os.environ.get("MCP_PORT", "8000")),
-    streamable_http_path=os.environ.get("MCP_PATH", "/mcp"),
+    host=config.env_str("MCP_HOST", "127.0.0.1"),
+    port=int(config.env_str("MCP_PORT", "8000")),
+    streamable_http_path=config.env_str("MCP_PATH", "/mcp"),
     transport_security=_transport_security_settings(),
     instructions=(
         "Read-only MCP tools for the iServ Messenger. No write operations are "
@@ -1102,13 +1091,13 @@ def download_media(mxc: str) -> Any:
 
 
 def _certificate_paths() -> tuple[Path, Path, bool]:
-    certfile = os.environ.get("MCP_TLS_CERTFILE", "").strip()
-    keyfile = os.environ.get("MCP_TLS_KEYFILE", "").strip()
+    certfile = config.env_str_stripped("MCP_TLS_CERTFILE")
+    keyfile = config.env_str_stripped("MCP_TLS_KEYFILE")
     if bool(certfile) != bool(keyfile):
         raise RuntimeError("MCP_TLS_CERTFILE und MCP_TLS_KEYFILE müssen gemeinsam gesetzt werden.")
     if certfile and keyfile:
         return Path(certfile), Path(keyfile), True
-    directory = Path(os.environ.get("MCP_TLS_DIR", ".mcp-certs"))
+    directory = Path(config.env_str("MCP_TLS_DIR", ".mcp-certs"))
     directory.mkdir(parents=True, exist_ok=True)
     return directory / "server.crt", directory / "server.key", False
 
@@ -1119,7 +1108,7 @@ def _ensure_certificate(certfile: Path, keyfile: Path) -> None:
     if certfile.exists() or keyfile.exists():
         raise RuntimeError("Zertifikat und Schlüssel müssen beide vorhanden sein oder beide fehlen.")
     key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
-    configured_host = os.environ.get("MCP_HOST", "127.0.0.1")
+    configured_host = config.env_str("MCP_HOST", "127.0.0.1")
     names = {"localhost", configured_host}
     if configured_host in {"127.0.0.1", "::1"}:
         names.add("127.0.0.1")
@@ -1159,9 +1148,7 @@ def run_http() -> None:
     # stream was open) must not appear as ERROR traceback in the logs.
     logging.getLogger("mcp.server.streamable_http").addFilter(_SseTeardownNoiseFilter())
 
-    tls_enabled = os.environ.get("MCP_TLS_ENABLED", "true").strip().lower() not in {
-        "0", "false", "no", "off"
-    }
+    tls_enabled = config.env_flag("MCP_TLS_ENABLED", "true")
     ssl_kwargs: dict[str, str] = {}
     if tls_enabled:
         certfile, keyfile, custom_paths = _certificate_paths()
@@ -1172,7 +1159,7 @@ def run_http() -> None:
         if not custom_paths:
             _ensure_certificate(certfile, keyfile)
         ssl_kwargs = {"ssl_certfile": str(certfile), "ssl_keyfile": str(keyfile)}
-    token = os.environ.get("MCP_API_TOKEN", "").strip()
+    token = config.env_str_stripped("MCP_API_TOKEN")
     if not token:
         raise RuntimeError("MCP_API_TOKEN muss als Umgebungsvariable gesetzt sein.")
     config = uvicorn.Config(

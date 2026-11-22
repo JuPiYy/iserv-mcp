@@ -32,8 +32,8 @@ from urllib.parse import urljoin, urlparse
 
 import requests
 
-import iserv_http
-from iserv_messenger_rooms import format_utc_timestamp, parse_iso8601
+from iserv_mcp import http as iserv_http
+from iserv_mcp.messenger import format_utc_timestamp, parse_iso8601
 
 
 # List endpoints of the exercise module, by status label.

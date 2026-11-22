@@ -225,3 +225,10 @@ analysis/_base_snapshot/
 analysis/_smoke_mock.py
 analysis/_mcp_server*.log
 analysis/issue-20-live-check-results.json
+
+# issue-42: lokale Worktrees und einmalige Analyse-Artefakte
+.sessions/
+research/
+analysis/_base*/
+REPORT.md
+PR_DRAFT.md

@@ -20,9 +20,9 @@ from mcp.client.streamable_http import streamablehttp_client
 from mcp.server.fastmcp import FastMCP
 from mcp.types import BlobResourceContents, EmbeddedResource, TextContent
 
-import iserv_mcp_server
-import iserv_messenger_rooms
-from iserv_mcp_server import IservMcpError
+import iserv_mcp.server as iserv_mcp_server
+import iserv_mcp.messenger as iserv_messenger_rooms
+from iserv_mcp.server import IservMcpError
 
 
 NOW = datetime(2026, 11, 19, 12, 0, 0, tzinfo=timezone.utc)
@@ -1770,7 +1770,7 @@ def test_download_media_end_to_end_over_local_http(monkeypatch) -> None:
 # homework: iServ-Aufgabenmodul (Exercise) — Parser, Tool, Fehler, E2E
 # ---------------------------------------------------------------------------
 
-import iserv_homework  # noqa: E402
+import iserv_mcp.homework as iserv_homework  # noqa: E402
 from analysis.mock_iserv import (  # noqa: E402
     CURRENT_EXERCISES,
     DETAILS,
@@ -2195,7 +2195,7 @@ def test_homework_end_to_end_over_local_http() -> None:
     # blockieren, sobald der Puffer voll ist)
     log_file = open(repo / "analysis" / "_mcp_server_e2e.log", "w", encoding="utf-8")
     proc = subprocess.Popen(
-        [sys.executable, str(repo / "iserv_mcp_server.py")],
+        [sys.executable, "-m", "iserv_mcp"],
         cwd=repo,
         env=env,
         stdout=log_file,
@@ -3008,7 +3008,7 @@ def test_get_unread_messages_resolves_replies_from_sync_timeline_without_event_g
 # Issue #24: Timeouts senken + Retry mit Backoff (iserv_http)
 # ---------------------------------------------------------------------------
 
-import iserv_http  # noqa: E402
+import iserv_mcp.http as iserv_http  # noqa: E402
 
 
 class _RetryResponse:

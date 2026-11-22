@@ -30,36 +30,23 @@ time, so tests can monkeypatch them:
 
 from __future__ import annotations
 
-import os
 import time
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any, Callable, Iterable, Sequence
 
 import requests
 
-
-def _env_float(name: str, default: float) -> float:
-    try:
-        return float(os.environ.get(name, "").strip() or default)
-    except (TypeError, ValueError):
-        return default
-
-
-def _env_int(name: str, default: int) -> int:
-    try:
-        return int(os.environ.get(name, "").strip() or default)
-    except (TypeError, ValueError):
-        return default
+from iserv_mcp import config
 
 
 # --- configuration (module globals, read at call time) ---------------------
 
-CONNECT_TIMEOUT = _env_float("ISERV_CONNECT_TIMEOUT", 5.0)
-READ_TIMEOUT = _env_float("ISERV_READ_TIMEOUT", 15.0)
-RETRY_ATTEMPTS = max(1, _env_int("ISERV_RETRY_ATTEMPTS", 3))
-RETRY_BACKOFF_BASE = max(0.0, _env_float("ISERV_RETRY_BACKOFF_BASE", 0.5))
-MAX_REQUEST_SECONDS = max(1.0, _env_float("ISERV_MAX_REQUEST_SECONDS", 30.0))
-MAX_WORKERS = max(1, _env_int("ISERV_MAX_WORKERS", 4))
+CONNECT_TIMEOUT = config.env_float("ISERV_CONNECT_TIMEOUT", 5.0)
+READ_TIMEOUT = config.env_float("ISERV_READ_TIMEOUT", 15.0)
+RETRY_ATTEMPTS = max(1, config.env_int("ISERV_RETRY_ATTEMPTS", 3))
+RETRY_BACKOFF_BASE = max(0.0, config.env_float("ISERV_RETRY_BACKOFF_BASE", 0.5))
+MAX_REQUEST_SECONDS = max(1.0, config.env_float("ISERV_MAX_REQUEST_SECONDS", 30.0))
+MAX_WORKERS = max(1, config.env_int("ISERV_MAX_WORKERS", 4))
 
 # Default timeout as (connect, read) tuple — requests accepts tuples.
 DEFAULT_TIMEOUT: tuple[float, float] = (CONNECT_TIMEOUT, READ_TIMEOUT)

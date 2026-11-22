@@ -9,14 +9,13 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
-COPY requirements.txt .
+COPY pyproject.toml ./
+COPY src ./src
 RUN pip install --no-cache-dir --upgrade pip \
-    && pip install --no-cache-dir -r requirements.txt
-
-COPY iserv_*.py ./
+    && pip install --no-cache-dir .
 
 # Smoke-Test: schlägt fehl, wenn ein importiertes Modul im Image fehlt
-RUN python -c "import iserv_mcp_server"
+RUN python -c "import iserv_mcp.server"
 
 RUN mkdir -p /var/lib/iserv-mcp/certs \
     && useradd --create-home --uid 10001 --shell /usr/sbin/nologin iserv \
@@ -27,4 +26,4 @@ USER iserv
 EXPOSE 8000
 VOLUME ["/var/lib/iserv-mcp/certs"]
 
-CMD ["python", "iserv_mcp_server.py"]
+CMD ["iserv-mcp"]
