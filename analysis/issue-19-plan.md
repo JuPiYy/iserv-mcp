@@ -119,3 +119,21 @@ Gemessen laut Issue (Mock, 12 Räume, 3 unbenannt): `messages` mit 5 room_ids =
   messages / event / login-setup), jeweils für Baseline- und Branch-Phase.
 - Phasen-Tracking der Arbeit (Analyse/Plan, Implementierung, Tests, Mock-Checks,
   Report) via UTC-Zeitstempel in `analysis/issue-19-report.md`.
+
+## 8. Fehler-Loop-Log
+
+- **Loop 1 (Live-Check, erster Lauf)**: `list_rooms` lieferte ein Fehler-Dict statt
+  Raumliste (`KeyError: 'room_id'`). Root Cause: Mock-Set-Cookie hat `Path=/iserv`,
+  daher senden `/_matrix/*`-Requests keine Session-Cookies; der cookie-basierte
+  `_require_auth()` leitete auf die Login-Seite um (200 HTML → JSONDecodeError →
+  `invalid_iserv_url`). Korrektur: Matrix-Routen VOR dem Cookie-Check platziert und
+  `_require_matrix_auth()` eingeführt (akzeptiert Session-Cookies ODER
+  `Authorization: Bearer ...`, wie `matrix_get` es sendet).
+- **Loop 2 (Live-Check)**: `unread_messages` lieferte `[]`. Root Cause: Mock setzte
+  `m.fully_read`-Marker auf genau das einzige Timeline-Event des Raums; dadurch war
+  `marker in timeline event ids` wahr und der Slice `events[marker+1:]` leer.
+  Korrektur: Marker auf eine synthetische ID vor der Timeline gelegt, sodass der
+  Count-basierte Slice `message_events[-count:]` greift.
+- **Loop 3 (Live-Check-Skript)**: `KeyError: 'messages'` in der Timing-Tabelle —
+  `row()` griff für alle Tools auf den `messages`-Eintrag zu. Korrektur: `row()`
+  nimmt den Tool-Namen als Parameter.

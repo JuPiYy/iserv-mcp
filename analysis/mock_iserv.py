@@ -453,16 +453,18 @@ def matrix_sync_payload(rooms: dict[str, dict], now_ms: int) -> dict:
                 }
             )
         account_events: list[dict] = []
-        if spec["unread"] and spec["events"]:
+        if spec["unread"]:
+            # marker points BEFORE the timeline events, so the unread slice
+            # is derived from the notification count (message_events[-count:])
             account_events.append(
                 {
                     "type": "m.fully_read",
-                    "content": {"event_id": spec["events"][0]["event_id"]},
+                    "content": {"event_id": f"$fully_read_{room_id}"},
                 }
             )
         join[room_id] = {
             "state": {"events": state_events},
-            "timeline": {"events": spec["events"][-1:]},
+            "timeline": {"events": spec["events"][:1]},
             "unread_notifications": {"notification_count": spec["unread"]},
             "account_data": {"events": account_events},
         }
@@ -542,6 +544,16 @@ class MockIservHandler(BaseHTTPRequestHandler):
         self._redirect("/iserv/auth/login")
         return False
 
+    def _require_matrix_auth(self) -> bool:
+        # session cookies are scoped to Path=/iserv, so /_matrix/* requests
+        # carry no cookies; they authenticate via the Bearer token instead
+        if self._authenticated():
+            return True
+        if (self.headers.get("Authorization") or "").startswith("Bearer "):
+            return True
+        self._send(401, b'{"error":"unauthorized"}', "application/json")
+        return False
+
     # -- routing ----------------------------------------------------------
     def do_GET(self) -> None:  # noqa: N802
         parsed = urlparse(self.path)
@@ -587,72 +599,78 @@ class MockIservHandler(BaseHTTPRequestHandler):
             self._redirect(_authorize_query().replace("HOST:PORT", f"{HOST}:{port}"))
             return
 
-        if not self._require_auth():
-            return
-
         # -- Matrix messenger endpoints -------------------------------------
-        if path == "/_matrix/client/v3/sync":
-            payload = getattr(self.server, "matrix_sync", None)
-            if payload is None:
-                payload = matrix_sync_payload(
-                    getattr(self.server, "matrix_rooms", {}),
-                    int(time.time() * 1000),
+        # (placed before the cookie-based _require_auth: /_matrix/* requests
+        #  carry the Bearer token, not the Path=/iserv session cookies)
+        if path.startswith("/_matrix/"):
+            if not self._require_matrix_auth():
+                return
+            if path == "/_matrix/client/v3/sync":
+                payload = getattr(self.server, "matrix_sync", None)
+                if payload is None:
+                    payload = matrix_sync_payload(
+                        getattr(self.server, "matrix_rooms", {}),
+                        int(time.time() * 1000),
+                    )
+                self._send(200, json.dumps(payload).encode(), "application/json")
+                return
+
+            m = re.fullmatch(r"/_matrix/client/v3/rooms/([^/]+)/members", unquote(path))
+            if m:
+                room_id = m.group(1)
+                spec = getattr(self.server, "matrix_rooms", {}).get(room_id)
+                if spec is None:
+                    self._send(404, b'{"error":"room not found"}', "application/json")
+                    return
+                chunk = [
+                    {
+                        "type": "m.room.member",
+                        "state_key": member_id,
+                        "event_id": f"$member_{room_id}_{index}",
+                        "sender": member_id,
+                        "origin_server_ts": int(time.time() * 1000) - 86_400_000,
+                        "content": {"membership": "join"},
+                    }
+                    for index, member_id in enumerate(spec["members"])
+                ]
+                self._send(200, json.dumps({"chunk": chunk}).encode(), "application/json")
+                return
+
+            m = re.fullmatch(r"/_matrix/client/v3/rooms/([^/]+)/messages", unquote(path))
+            if m:
+                room_id = m.group(1)
+                spec = getattr(self.server, "matrix_rooms", {}).get(room_id)
+                if spec is None:
+                    self._send(404, b'{"error":"room not found"}', "application/json")
+                    return
+                # newest first (dir=b); end=None stops pagination after one page
+                chunk = list(reversed(spec["events"]))
+                body = json.dumps({"chunk": chunk, "start": "s0", "end": None}).encode()
+                self._send(200, body, "application/json")
+                return
+
+            m = re.fullmatch(r"/_matrix/client/v3/rooms/([^/]+)/event/([^/]+)", unquote(path))
+            if m:
+                room_id, event_id = m.group(1), m.group(2)
+                spec = getattr(self.server, "matrix_rooms", {}).get(room_id)
+                event = next(
+                    (
+                        event
+                        for event in (spec["events"] if spec else [])
+                        if event.get("event_id") == event_id
+                    ),
+                    None,
                 )
-            self._send(200, json.dumps(payload).encode(), "application/json")
+                if event is None:
+                    self._send(404, b'{"error":"event not found"}', "application/json")
+                    return
+                self._send(200, json.dumps(event).encode(), "application/json")
+                return
+
+            self._send(404, b'{"error":"not found"}', "application/json")
             return
 
-        m = re.fullmatch(r"/_matrix/client/v3/rooms/([^/]+)/members", unquote(path))
-        if m:
-            room_id = m.group(1)
-            spec = getattr(self.server, "matrix_rooms", {}).get(room_id)
-            if spec is None:
-                self._send(404, b'{"error":"room not found"}', "application/json")
-                return
-            chunk = [
-                {
-                    "type": "m.room.member",
-                    "state_key": member_id,
-                    "event_id": f"$member_{room_id}_{index}",
-                    "sender": member_id,
-                    "origin_server_ts": int(time.time() * 1000) - 86_400_000,
-                    "content": {"membership": "join"},
-                }
-                for index, member_id in enumerate(spec["members"])
-            ]
-            self._send(200, json.dumps({"chunk": chunk}).encode(), "application/json")
-            return
-
-        m = re.fullmatch(r"/_matrix/client/v3/rooms/([^/]+)/messages", unquote(path))
-        if m:
-            room_id = m.group(1)
-            spec = getattr(self.server, "matrix_rooms", {}).get(room_id)
-            if spec is None:
-                self._send(404, b'{"error":"room not found"}', "application/json")
-                return
-            # newest first (dir=b); end=None stops pagination after one page
-            chunk = list(reversed(spec["events"]))
-            body = json.dumps(
-                {"chunk": chunk, "start": "s0", "end": None}
-            ).encode()
-            self._send(200, body, "application/json")
-            return
-
-        m = re.fullmatch(r"/_matrix/client/v3/rooms/([^/]+)/event/([^/]+)", unquote(path))
-        if m:
-            room_id, event_id = m.group(1), m.group(2)
-            spec = getattr(self.server, "matrix_rooms", {}).get(room_id)
-            event = next(
-                (
-                    event
-                    for event in (spec["events"] if spec else [])
-                    if event.get("event_id") == event_id
-                ),
-                None,
-            )
-            if event is None:
-                self._send(404, b'{"error":"event not found"}', "application/json")
-                return
-            self._send(200, json.dumps(event).encode(), "application/json")
+        if not self._require_auth():
             return
 
         if path == "/iserv/":
