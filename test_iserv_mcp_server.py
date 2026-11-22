@@ -372,6 +372,57 @@ def test_dns_rebinding_protection_can_be_disabled(monkeypatch) -> None:
     assert not settings.enable_dns_rebinding_protection
 
 
+def test_wildcard_bind_allows_localhost_hosts(monkeypatch) -> None:
+    monkeypatch.delenv("MCP_ALLOWED_HOSTS", raising=False)
+    monkeypatch.delenv("MCP_ALLOWED_ORIGINS", raising=False)
+    monkeypatch.delenv("MCP_PUBLIC_URL", raising=False)
+    monkeypatch.setenv("MCP_HOST", "0.0.0.0")
+    monkeypatch.setenv("MCP_DNS_REBIND_PROTECTION", "true")
+    settings = iserv_mcp_server._transport_security_settings()
+    assert settings.enable_dns_rebinding_protection
+    assert "0.0.0.0:*" not in settings.allowed_hosts
+    assert "127.0.0.1:*" in settings.allowed_hosts
+    assert "localhost:*" in settings.allowed_hosts
+
+
+def test_sse_teardown_filter_drops_only_expected_sdk_error() -> None:
+    import logging as logging_module
+
+    import anyio
+
+    filt = iserv_mcp_server._SseTeardownNoiseFilter()
+    teardown = logging_module.LogRecord(
+        "mcp.server.streamable_http",
+        logging_module.ERROR,
+        __file__,
+        1,
+        "Error in standalone SSE writer",
+        (),
+        (anyio.ClosedResourceError, anyio.ClosedResourceError(), None),
+    )
+    assert filt.filter(teardown) is False
+    real_error = logging_module.LogRecord(
+        "mcp.server.streamable_http",
+        logging_module.ERROR,
+        __file__,
+        1,
+        "boom",
+        (),
+        (ValueError, ValueError("x"), None),
+    )
+    assert filt.filter(real_error) is True
+    other_logger = logging_module.LogRecord(
+        "other.logger",
+        logging_module.ERROR,
+        __file__,
+        1,
+        "x",
+        (),
+        (anyio.ClosedResourceError, anyio.ClosedResourceError(), None),
+    )
+    assert filt.filter(other_logger) is True
+
+
 def test_generated_certificate_is_reusable(tmp_path: Path, monkeypatch) -> None:
     certfile = tmp_path / "server.crt"
     keyfile = tmp_path / "server.key"
