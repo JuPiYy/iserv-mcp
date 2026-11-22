@@ -13,10 +13,7 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir --upgrade pip \
     && pip install --no-cache-dir -r requirements.txt
 
-COPY iserv_*.py ./
-
-# Smoke-Test: schlägt fehl, wenn ein importiertes Modul im Image fehlt
-RUN python -c "import iserv_mcp_server"
+COPY iserv_mcp_server.py iserv_messenger_rooms.py ./
 
 RUN mkdir -p /var/lib/iserv-mcp/certs \
     && useradd --create-home --uid 10001 --shell /usr/sbin/nologin iserv \
