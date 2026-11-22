@@ -1,0 +1,1056 @@
+# HAR flow summary (redacted): are-intern.de.har
+# entries: 534
+
+[000] 21:59:50.972 GET    200 https://are-intern.de/iserv/auth/login?_target_path=/iserv/auth/auth?_iserv_app_url=/iserv/&client_id=4ccb5a7e-1155-4d4e-94a0-3187ec…
+      req cookie: IServAuthSID=SREHiC…[REDACTED];  IServAuthSession=053ac9…[REDACTED]
+[001] 21:59:51.156 GET    200 https://are-intern.de/iserv/auth/login/background.%2300437A.css
+      req cookie: IServAuthSID=SREHiC…[REDACTED];  IServAuthSession=053ac9…[REDACTED]
+[002] 21:59:51.156 GET    200 https://are-intern.de/iserv/css/static/css/iserv.9a666edb.css
+[003] 21:59:51.157 GET    200 https://are-intern.de/iserv/auth/static/css/auth.286f4f80.css
+      req cookie: IServAuthSID=SREHiC…[REDACTED];  IServAuthSession=053ac9…[REDACTED]
+[004] 21:59:51.157 GET    200 https://are-intern.de/iserv/auth/static/css/layout.0b42f0bd.css
+      req cookie: IServAuthSID=SREHiC…[REDACTED];  IServAuthSession=053ac9…[REDACTED]
+[005] 21:59:51.157 GET    200 https://are-intern.de/iserv/logo/logo.e249dd80.png
+[006] 21:59:51.157 GET    200 https://are-intern.de/iserv/css/static/img/logo_white.118ffce4.svg
+[007] 21:59:51.157 GET    200 https://are-intern.de/iserv/css/static/img/logo.a0b67669.svg
+[008] 21:59:51.157 GET    200 https://are-intern.de/iserv/auth/static/js/logo.f0ce064b.js
+      req cookie: IServAuthSID=SREHiC…[REDACTED];  IServAuthSession=053ac9…[REDACTED]
+[009] 21:59:51.158 GET    200 https://are-intern.de/iserv/auth/static/js/ipad_detection.db1d2514.js
+      req cookie: IServAuthSID=SREHiC…[REDACTED];  IServAuthSession=053ac9…[REDACTED]
+[010] 21:59:51.158 GET    200 https://are-intern.de/iserv/auth/static/js/login.07e2e506.js
+      req cookie: IServAuthSID=SREHiC…[REDACTED];  IServAuthSession=053ac9…[REDACTED]
+[011] 21:59:51.216 GET    200 https://are-intern.de/iserv/manifest.json
+[012] 21:59:51.352 GET    200 https://are-intern.de/iserv/css/static/fonts/SourceSansPro-Regular.1402accb.woff2
+[013] 21:59:51.352 GET    200 https://are-intern.de/iserv/css/static/fonts/fa-light-300.a68ed2d1.woff2
+[014] 21:59:51.352 GET    200 https://are-intern.de/iserv/css/static/fonts/fa-solid-900.33e30518.woff2
+[015] 21:59:51.607 GET    200 https://are-intern.de/iserv/logo/logo.e249dd80.png
+[016] 21:59:51.623 GET    200 https://are-intern.de/iserv/css/static/icons/favicon.2ebf6af2.ico
+[017] 21:59:58.122 POST   302 https://are-intern.de/iserv/auth/login?_target_path=/iserv/auth/auth?_iserv_app_url=/iserv/&client_id=4ccb5a7e-1155-4d4e-94a0-3187ec…
+      post _username = ***[REDACTED]***
+      post _password = ***[REDACTED]***
+      post _remember_me = on
+      req cookie: IServAuthSID=SREHiC…[REDACTED];  IServAuthSession=053ac9…[REDACTED]
+      location: :///iserv/auth/auth?_iserv_app_url=/iserv/&client_id=4ccb5a7e-115…[REDACTED]&nonce=459f0e87-4d9…[REDACTED]&redirect_uri=https://are-intern.de/iserv/app/authentication/redirect&response_type=code&scope=openid uuid iserv:session-id iserv:web-ui iserv:2fa:configuration iserv:access-g…&state=eyJ0eXAiOiJK…[REDACTED]
+      set-cookie IServAuthRemember=…[REDACTED]; expires=Tue, 22 Dec 2026 22:00:56 GMT;Max-Age=2678400;path=/iserv/auth;secure;httponly;samesite=lax
+      set-cookie IServAuthSession=…[REDACTED]; path=/iserv/auth;secure;httponly;samesite=lax
+[018] 21:59:58.504 GET    200 https://are-intern.de/iserv/auth/auth?_iserv_app_url=/iserv/&client_id=4ccb5a7e-115…[REDACTED]&nonce=459f0e87-4d9…[REDACTED]&redirect_uri=https://are-intern.de/iserv/app/authentication/redirect&response_type=code&scope=openid uuid iserv:session-id iserv:web-ui iserv:2fa:configuration iserv:access-g…&state=eyJ0eXAiOiJK…[REDACTED]
+      req cookie: IServAuthSID=SREHiC…[REDACTED];  IServAuthRemember=ZVBPME…[REDACTED];  IServAuthSession=3f9022…[REDACTED]
+      set-cookie IServAuthSID=…[REDACTED]; expires=Tue, 22 Dec 2026 22:00:56 GMT;Max-Age=2678400;path=/iserv/auth;secure;httponly;samesite=lax
+[019] 21:59:58.746 GET    200 https://are-intern.de/iserv/auth/login/background.%2300437A.css
+      req cookie: IServAuthRemember=ZVBPME…[REDACTED];  IServAuthSession=3f9022…[REDACTED];  IServAuthSID=RehrWx…[REDACTED]
+[020] 21:59:58.746 GET    200 https://are-intern.de/iserv/css/static/css/iserv.9a666edb.css
+[021] 21:59:58.747 GET    200 https://are-intern.de/iserv/auth/static/css/auth.286f4f80.css
+      req cookie: IServAuthRemember=ZVBPME…[REDACTED];  IServAuthSession=3f9022…[REDACTED];  IServAuthSID=RehrWx…[REDACTED]
+[022] 21:59:58.747 GET    200 https://are-intern.de/iserv/auth/static/css/layout.0b42f0bd.css
+      req cookie: IServAuthRemember=ZVBPME…[REDACTED];  IServAuthSession=3f9022…[REDACTED];  IServAuthSID=RehrWx…[REDACTED]
+[023] 21:59:58.747 GET    200 https://are-intern.de/iserv/logo/logo.e249dd80.png
+[024] 21:59:58.748 GET    200 https://are-intern.de/iserv/css/static/img/logo_white.118ffce4.svg
+[025] 21:59:58.748 GET    200 https://are-intern.de/iserv/css/static/img/logo.a0b67669.svg
+[026] 21:59:58.748 GET    200 https://are-intern.de/iserv/auth/static/js/redirect.e1d8e3ea.js
+      req cookie: IServAuthRemember=ZVBPME…[REDACTED];  IServAuthSession=3f9022…[REDACTED];  IServAuthSID=RehrWx…[REDACTED]
+[027] 21:59:58.748 GET    200 https://are-intern.de/iserv/auth/static/js/logo.f0ce064b.js
+      req cookie: IServAuthRemember=ZVBPME…[REDACTED];  IServAuthSession=3f9022…[REDACTED];  IServAuthSID=RehrWx…[REDACTED]
+[028] 21:59:58.748 GET    200 https://are-intern.de/iserv/auth/static/js/ipad_detection.db1d2514.js
+      req cookie: IServAuthRemember=ZVBPME…[REDACTED];  IServAuthSession=3f9022…[REDACTED];  IServAuthSID=RehrWx…[REDACTED]
+[029] 21:59:58.797 GET    200 https://are-intern.de/iserv/manifest.json
+[030] 21:59:58.963 GET    200 https://are-intern.de/iserv/css/static/fonts/SourceSansPro-Regular.1402accb.woff2
+[031] 21:59:58.963 GET    200 https://are-intern.de/iserv/css/static/fonts/fa-light-300.a68ed2d1.woff2
+[032] 21:59:58.963 GET    200 https://are-intern.de/iserv/css/static/fonts/fa-solid-900.33e30518.woff2
+[033] 21:59:59.202 GET    200 https://are-intern.de/iserv/logo/logo.e249dd80.png
+[034] 21:59:59.225 GET    302 https://are-intern.de/iserv/app/authentication/redirect?state=eyJ0eXAiOiJK…[REDACTED]&code=SDhmam9XY3Z2…[REDACTED]
+      location: https://are-intern.de/iserv/
+      set-cookie IServSession=…[REDACTED]; Path=/iserv;Secure;HttpOnly;SameSite=None
+      set-cookie IServSAT=…[REDACTED]; Path=/iserv;Secure;HttpOnly;SameSite=None
+      set-cookie IServSATId=…[REDACTED]; Path=/iserv;Secure;HttpOnly;SameSite=None
+[035] 21:59:59.834 GET    200 https://are-intern.de/iserv/
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED]
+[036] 22:00:00.486 GET    200 https://are-intern.de/iserv/css/static/css/iserv.9a666edb.css
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED]
+[037] 22:00:00.486 GET    200 https://are-intern.de/iserv/static/css/portal-web.ad6b036e.css
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED]
+[038] 22:00:00.486 GET    200 https://are-intern.de/iserv/static/css/pages/welcome.e6023a92.css
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED]
+[039] 22:00:00.486 GET    200 https://are-intern.de/iserv/assets/news/css/news.e87bfa5b.css
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED]
+[040] 22:00:00.486 GET    200 https://are-intern.de/iserv/messenger/static/assets/notifications-wcogsepa.css
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED]
+[041] 22:00:00.487 GET    200 https://are-intern.de/iserv/css/static/img/logo_white.118ffce4.svg
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED]
+[042] 22:00:00.487 GET    200 https://are-intern.de/iserv/css/static/img/logo.a0b67669.svg
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED]
+[043] 22:00:00.487 GET    200 https://are-intern.de/iserv/messenger/static/assets/messenger-D4PhcqNR.svg
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED]
+[044] 22:00:00.487 GET    200 https://are-intern.de/iserv/assets/file/img/file.a9483925.svg
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED]
+[045] 22:00:00.487 GET    200 https://are-intern.de/iserv/assets/exercise/img/exercise.1575da75.svg
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED]
+[046] 22:00:00.487 GET    200 https://are-intern.de/iserv/assets/course-selection/img/course-selection.1838d9b8.svg
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED]
+[047] 22:00:00.487 GET    200 https://are-intern.de/iserv/eduplacesconnector/static/img/eduplaces.v2.svg
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED]
+[048] 22:00:00.488 GET    200 https://are-intern.de/iserv/assets/addressbook/img/addressbook.5b8c507a.svg
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED]
+[049] 22:00:00.488 GET    200 https://are-intern.de/iserv/assets/print/img/printer.06b0be72.svg
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED]
+[050] 22:00:00.488 GET    200 https://are-intern.de/iserv/static/module/help/help.svg
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED]
+[051] 22:00:00.488 GET    200 https://are-intern.de/iserv/assets/news/img/news.47b6100b.svg
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED]
+[052] 22:00:00.488 GET    200 https://are-intern.de/iserv/dsa-timetable/static/img/timetable.svg
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED]
+[053] 22:00:00.488 GET    200 https://are-intern.de/iserv/assets/poll/img/poll.7c40818e.svg
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED]
+[054] 22:00:00.488 GET    200 https://are-intern.de/iserv/assets/mailinglist/img/mailinglist.65d8a904.svg
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED]
+[055] 22:00:00.489 GET    200 https://are-intern.de/iserv/img/fugue/16/newspaper.png
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED]
+[056] 22:00:00.489 GET    200 https://are-intern.de/iserv/mobileappintegration/static/img/Download_on_the_App_Store_Badge_DE_Source_135x40.1c899e1c.svg
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED]
+[057] 22:00:00.489 GET    200 https://are-intern.de/iserv/mobileappintegration/static/img/de_badge_web_generic.a27f5ad7.png
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED]
+[058] 22:00:00.489 GET    200 https://are-intern.de/iserv/static/js/portal.a45bdd01.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED]
+[059] 22:00:00.489 GET    200 https://are-intern.de/iserv/static/js/polyfill.379db763.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED]
+[060] 22:00:00.490 GET    200 https://are-intern.de/iserv/static/js/lang/de.4f549fb0.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED]
+[061] 22:00:00.490 GET    200 https://are-intern.de/iserv/static/js/pages/dashboard.c309f75f.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED]
+[062] 22:00:00.490 GET    200 https://are-intern.de/iserv/static/js/pages/welcome.c44e2ca3.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED]
+[063] 22:00:00.490 GET    200 https://are-intern.de/iserv/js/static/js/jquery.407c2f04.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED]
+[064] 22:00:00.490 GET    200 https://are-intern.de/iserv/js/static/js/bootstrap.d5a35287.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED]
+[065] 22:00:00.490 GET    200 https://are-intern.de/iserv/js/static/js/iserv.2083737f.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED]
+[066] 22:00:00.491 GET    200 https://are-intern.de/iserv/assets/base/js/routing.fd97a588.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED]
+[067] 22:00:00.491 GET    200 https://are-intern.de/iserv/assets/core/js/core.e5010a06.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED]
+[068] 22:00:00.491 GET    200 https://are-intern.de/iserv/js/assets/fos_js_routes.8c3d7a40.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED]
+[069] 22:00:00.491 GET    200 https://are-intern.de/iserv/js/assets/de.53de1e9c.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED]
+[070] 22:00:00.491 GET    200 https://are-intern.de/iserv/assets/news/js/pages/home.894d52fe.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED]
+[071] 22:00:00.491 GET    200 https://are-intern.de/iserv/static/js/legacy/ajax-intercept.819d9260.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED]
+[072] 22:00:00.492 GET    200 https://are-intern.de/iserv/avatar/static/js/avatar_global.f5bf7ba1.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED]
+[073] 22:00:00.492 GET    200 https://are-intern.de/iserv/messenger/static/assets/overlay-loader-Bq-AuMwD.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED]
+[074] 22:00:00.492 GET    200 https://are-intern.de/iserv/static/js/app/notifications.7b013ffa.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED]
+[075] 22:00:00.559 GET    200 https://are-intern.de/iserv/manifest.json
+[076] 22:00:00.765 GET    200 https://are-intern.de/iserv/css/static/fonts/SourceSansPro-Regular.1402accb.woff2
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED]
+[077] 22:00:00.766 GET    200 https://are-intern.de/iserv/css/static/fonts/SourceSansPro-Semibold.ee990a93.woff2
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED]
+[078] 22:00:00.766 GET    200 https://are-intern.de/iserv/css/static/fonts/fa-light-300.a68ed2d1.woff2
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED]
+[079] 22:00:00.782 GET    200 https://are-intern.de/iserv/avatar/api/id/121a7d99-6ed9-4b3a-8770-dbfeee87d2f0?width=60&height=60&format=webp
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED]
+[080] 22:00:01.258 GET    200 https://are-intern.de/iserv/messenger/static/assets/override-cache-Div4jqn8.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED]
+[081] 22:00:01.258 GET    200 https://are-intern.de/iserv/messenger/static/assets/matrix-js-sdk-BwGX121b.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED]
+[082] 22:00:01.258 GET    200 https://are-intern.de/iserv/messenger/static/assets/throttle-fCUckqO4.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED]
+[083] 22:00:01.462 GET    200 https://are-intern.de/iserv/app/navigation/badges
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED]
+[084] 22:00:01.476 GET    200 https://are-intern.de/iserv/notification/api/v1/notifications
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED]
+[085] 22:00:01.835 GET    200 https://are-intern.de/iserv/notification/api/v1/notifications/sse?since=2026-11-21T22:00:01.835Z&lastId=3247501
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED]
+[086] 22:00:04.572 GET    302 https://are-intern.de/iserv/exercise/enter
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+      location: :///iserv/exercise
+[087] 22:00:04.772 GET    200 https://are-intern.de/iserv/exercise
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[088] 22:00:05.224 GET    200 https://are-intern.de/iserv/css/static/css/iserv.9a666edb.css
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[089] 22:00:05.224 GET    200 https://are-intern.de/iserv/static/css/portal-web.ad6b036e.css
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[090] 22:00:05.224 GET    200 https://are-intern.de/iserv/bundles/iservbootstrap/css/bootstrap.efa9d847.css
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[091] 22:00:05.224 GET    200 https://are-intern.de/iserv/bundles/iservform/js/form.d4ea0f7f.css
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[092] 22:00:05.224 GET    200 https://are-intern.de/iserv/bundles/iservautocomplete/js/autocomplete.e0cf971d.css
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[093] 22:00:05.225 GET    200 https://are-intern.de/iserv/js/static/js/iserv.2083737f.css
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[094] 22:00:05.225 GET    200 https://are-intern.de/iserv/assets/core/css/core.030ee707.css
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[095] 22:00:05.225 GET    200 https://are-intern.de/iserv/bundles/iservfilesystem/css/global.0da84889.css
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[096] 22:00:05.225 GET    200 https://are-intern.de/iserv/assets/addressbook/css/global.b7f279fa.css
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[097] 22:00:05.225 GET    200 https://are-intern.de/iserv/audio/static/css/audio.98f541f1.css
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[098] 22:00:05.225 GET    200 https://are-intern.de/iserv/assets/file/css/global.be324c5d.css
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[099] 22:00:05.226 GET    200 https://are-intern.de/iserv/bundles/iservcrud/css/crud.57bf3a48.css
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[100] 22:00:05.226 GET    200 https://are-intern.de/iserv/js/static/js/datatables.952e5bed.css
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[101] 22:00:05.226 GET    200 https://are-intern.de/iserv/assets/exercise/css/user-index.ee7296ff.css
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[102] 22:00:05.226 GET    200 https://are-intern.de/iserv/assets/exercise/css/tag.b79824ee.css
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[103] 22:00:05.227 GET    200 https://are-intern.de/iserv/messenger/static/assets/notifications-wcogsepa.css
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[104] 22:00:05.227 GET    200 https://are-intern.de/iserv/css/static/img/logo_white.118ffce4.svg
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[105] 22:00:05.227 GET    200 https://are-intern.de/iserv/css/static/img/logo.a0b67669.svg
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[106] 22:00:05.228 GET    200 https://are-intern.de/iserv/messenger/static/assets/messenger-D4PhcqNR.svg
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[107] 22:00:05.228 GET    200 https://are-intern.de/iserv/assets/file/img/file.a9483925.svg
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[108] 22:00:05.228 GET    200 https://are-intern.de/iserv/assets/exercise/img/exercise.1575da75.svg
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[109] 22:00:05.228 GET    200 https://are-intern.de/iserv/assets/course-selection/img/course-selection.1838d9b8.svg
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[110] 22:00:05.228 GET    200 https://are-intern.de/iserv/eduplacesconnector/static/img/eduplaces.v2.svg
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[111] 22:00:05.228 GET    200 https://are-intern.de/iserv/assets/addressbook/img/addressbook.5b8c507a.svg
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[112] 22:00:05.229 GET    200 https://are-intern.de/iserv/assets/print/img/printer.06b0be72.svg
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[113] 22:00:05.229 GET    200 https://are-intern.de/iserv/static/module/help/help.svg
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[114] 22:00:05.229 GET    200 https://are-intern.de/iserv/assets/news/img/news.47b6100b.svg
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[115] 22:00:05.229 GET    200 https://are-intern.de/iserv/dsa-timetable/static/img/timetable.svg
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[116] 22:00:05.229 GET    200 https://are-intern.de/iserv/assets/poll/img/poll.7c40818e.svg
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[117] 22:00:05.229 GET    200 https://are-intern.de/iserv/assets/mailinglist/img/mailinglist.65d8a904.svg
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[118] 22:00:05.230 GET    200 https://are-intern.de/iserv/static/js/portal.a45bdd01.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[119] 22:00:05.230 GET    200 https://are-intern.de/iserv/static/js/polyfill.379db763.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[120] 22:00:05.230 GET    200 https://are-intern.de/iserv/static/js/lang/de.4f549fb0.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[121] 22:00:05.230 GET    200 https://are-intern.de/iserv/js/static/js/jquery.407c2f04.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[122] 22:00:05.230 GET    200 https://are-intern.de/iserv/js/static/js/bootstrap.d5a35287.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[123] 22:00:05.230 GET    200 https://are-intern.de/iserv/js/static/js/polyfill.0a8b3f9e.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[124] 22:00:05.230 GET    200 https://are-intern.de/iserv/js/static/js/iserv.2083737f.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[125] 22:00:05.231 GET    200 https://are-intern.de/iserv/bundles/iservbootstrap/js/bootstrap.f9b1d643.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[126] 22:00:05.231 GET    200 https://are-intern.de/iserv/bundles/iservtwigcomponents/js/components.1c7b5b38.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[127] 22:00:05.231 GET    200 https://are-intern.de/iserv/bundles/iservform/js/form.d4ea0f7f.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[128] 22:00:05.231 GET    200 https://are-intern.de/iserv/bundles/iservautocomplete/js/autocomplete.e0cf971d.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[129] 22:00:05.231 GET    200 https://are-intern.de/iserv/assets/base/js/routing.fd97a588.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[130] 22:00:05.231 GET    200 https://are-intern.de/iserv/js/assets/de.53de1e9c.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[131] 22:00:05.232 GET    200 https://are-intern.de/iserv/bundles/iservfilesystem/js/lang/de.9ec3d224.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[132] 22:00:05.232 GET    200 https://are-intern.de/iserv/js/static/js/lang/de_DE.dcb0af77.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[133] 22:00:05.232 GET    200 https://are-intern.de/iserv/bundles/iservform/js/form.de.451a60ff.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[134] 22:00:05.232 GET    200 https://are-intern.de/iserv/assets/core/js/core.e5010a06.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[135] 22:00:05.232 GET    200 https://are-intern.de/iserv/assets/telemetry/js/global/telemetry.19867445.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[136] 22:00:05.232 GET    200 https://are-intern.de/iserv/bundles/iservfilesystem/js/global.d9b555d8.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[137] 22:00:05.232 GET    200 https://are-intern.de/iserv/audio/static/js/audio.edd6579b.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[138] 22:00:05.233 GET    200 https://are-intern.de/iserv/assets/file/js/global.4c2b797e.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[139] 22:00:05.233 GET    200 https://are-intern.de/iserv/js/assets/fos_js_routes.8c3d7a40.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[140] 22:00:05.233 GET    200 https://are-intern.de/iserv/bundles/iservcrud/js/lang/de.3030a209.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[141] 22:00:05.233 GET    200 https://are-intern.de/iserv/bundles/iservcrud/js/crud.60920a55.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[142] 22:00:05.233 GET    200 https://are-intern.de/iserv/js/static/js/datatables.952e5bed.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[143] 22:00:05.233 GET    200 https://are-intern.de/iserv/assets/exercise/js/status.d249885c.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[144] 22:00:05.233 GET    200 https://are-intern.de/iserv/assets/exercise/js/responsive.14ba99f4.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[145] 22:00:05.233 GET    200 https://are-intern.de/iserv/static/js/legacy/ajax-intercept.819d9260.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[146] 22:00:05.234 GET    200 https://are-intern.de/iserv/avatar/static/js/avatar_global.f5bf7ba1.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[147] 22:00:05.234 GET    200 https://are-intern.de/iserv/messenger/static/assets/overlay-loader-Bq-AuMwD.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[148] 22:00:05.234 GET    200 https://are-intern.de/iserv/static/js/app/notifications.7b013ffa.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[149] 22:00:05.309 GET    200 https://are-intern.de/iserv/manifest.json
+[150] 22:00:05.523 GET    200 https://are-intern.de/iserv/css/static/fonts/SourceSansPro-Regular.1402accb.woff2
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[151] 22:00:05.524 GET    200 https://are-intern.de/iserv/css/static/fonts/SourceSansPro-Semibold.ee990a93.woff2
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[152] 22:00:05.524 GET    200 https://are-intern.de/iserv/css/static/fonts/fa-light-300.a68ed2d1.woff2
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[153] 22:00:05.572 GET    200 https://are-intern.de/iserv/avatar/api/id/121a7d99-6ed9-4b3a-8770-dbfeee87d2f0?width=60&height=60&format=webp
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[154] 22:00:06.008 GET    200 https://are-intern.de/iserv/messenger/static/assets/override-cache-Div4jqn8.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[155] 22:00:06.008 GET    200 https://are-intern.de/iserv/messenger/static/assets/matrix-js-sdk-BwGX121b.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[156] 22:00:06.009 GET    200 https://are-intern.de/iserv/messenger/static/assets/throttle-fCUckqO4.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[157] 22:00:06.270 GET    200 https://are-intern.de/iserv/app/navigation/badges
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[158] 22:00:06.275 GET    200 https://are-intern.de/iserv/notification/api/v1/notifications
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[159] 22:00:06.705 GET    200 https://are-intern.de/iserv/notification/api/v1/notifications/sse?since=2026-11-21T22:00:06.701Z&lastId=3247501
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[160] 22:00:08.316 GET    200 https://are-intern.de/iserv/exercise/past/exercise
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[161] 22:00:08.879 GET    200 https://are-intern.de/iserv/css/static/css/iserv.9a666edb.css
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[162] 22:00:08.879 GET    200 https://are-intern.de/iserv/static/css/portal-web.ad6b036e.css
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[163] 22:00:08.879 GET    200 https://are-intern.de/iserv/bundles/iservbootstrap/css/bootstrap.efa9d847.css
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[164] 22:00:08.879 GET    200 https://are-intern.de/iserv/bundles/iservform/js/form.d4ea0f7f.css
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[165] 22:00:08.880 GET    200 https://are-intern.de/iserv/bundles/iservautocomplete/js/autocomplete.e0cf971d.css
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[166] 22:00:08.880 GET    200 https://are-intern.de/iserv/js/static/js/iserv.2083737f.css
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[167] 22:00:08.880 GET    200 https://are-intern.de/iserv/assets/core/css/core.030ee707.css
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[168] 22:00:08.880 GET    200 https://are-intern.de/iserv/bundles/iservfilesystem/css/global.0da84889.css
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[169] 22:00:08.881 GET    200 https://are-intern.de/iserv/assets/addressbook/css/global.b7f279fa.css
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[170] 22:00:08.881 GET    200 https://are-intern.de/iserv/audio/static/css/audio.98f541f1.css
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[171] 22:00:08.881 GET    200 https://are-intern.de/iserv/assets/file/css/global.be324c5d.css
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[172] 22:00:08.881 GET    200 https://are-intern.de/iserv/bundles/iservcrud/css/crud.57bf3a48.css
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[173] 22:00:08.881 GET    200 https://are-intern.de/iserv/js/static/js/datatables.952e5bed.css
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[174] 22:00:08.882 GET    200 https://are-intern.de/iserv/assets/exercise/css/user-index.ee7296ff.css
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[175] 22:00:08.882 GET    200 https://are-intern.de/iserv/assets/exercise/css/tag.b79824ee.css
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[176] 22:00:08.882 GET    200 https://are-intern.de/iserv/messenger/static/assets/notifications-wcogsepa.css
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[177] 22:00:08.882 GET    200 https://are-intern.de/iserv/css/static/img/logo_white.118ffce4.svg
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[178] 22:00:08.883 GET    200 https://are-intern.de/iserv/css/static/img/logo.a0b67669.svg
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[179] 22:00:08.883 GET    200 https://are-intern.de/iserv/messenger/static/assets/messenger-D4PhcqNR.svg
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[180] 22:00:08.883 GET    200 https://are-intern.de/iserv/assets/file/img/file.a9483925.svg
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[181] 22:00:08.883 GET    200 https://are-intern.de/iserv/assets/exercise/img/exercise.1575da75.svg
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[182] 22:00:08.883 GET    200 https://are-intern.de/iserv/assets/course-selection/img/course-selection.1838d9b8.svg
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[183] 22:00:08.884 GET    200 https://are-intern.de/iserv/eduplacesconnector/static/img/eduplaces.v2.svg
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[184] 22:00:08.884 GET    200 https://are-intern.de/iserv/assets/addressbook/img/addressbook.5b8c507a.svg
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[185] 22:00:08.884 GET    200 https://are-intern.de/iserv/assets/print/img/printer.06b0be72.svg
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[186] 22:00:08.884 GET    200 https://are-intern.de/iserv/static/module/help/help.svg
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[187] 22:00:08.884 GET    200 https://are-intern.de/iserv/assets/news/img/news.47b6100b.svg
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[188] 22:00:08.884 GET    200 https://are-intern.de/iserv/dsa-timetable/static/img/timetable.svg
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[189] 22:00:08.885 GET    200 https://are-intern.de/iserv/assets/poll/img/poll.7c40818e.svg
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[190] 22:00:08.885 GET    200 https://are-intern.de/iserv/assets/mailinglist/img/mailinglist.65d8a904.svg
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[191] 22:00:08.885 GET    200 https://are-intern.de/iserv/static/js/portal.a45bdd01.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[192] 22:00:08.885 GET    200 https://are-intern.de/iserv/static/js/polyfill.379db763.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[193] 22:00:08.886 GET    200 https://are-intern.de/iserv/static/js/lang/de.4f549fb0.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[194] 22:00:08.886 GET    200 https://are-intern.de/iserv/js/static/js/jquery.407c2f04.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[195] 22:00:08.886 GET    200 https://are-intern.de/iserv/js/static/js/bootstrap.d5a35287.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[196] 22:00:08.886 GET    200 https://are-intern.de/iserv/js/static/js/polyfill.0a8b3f9e.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[197] 22:00:08.886 GET    200 https://are-intern.de/iserv/js/static/js/iserv.2083737f.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[198] 22:00:08.886 GET    200 https://are-intern.de/iserv/bundles/iservbootstrap/js/bootstrap.f9b1d643.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[199] 22:00:08.887 GET    200 https://are-intern.de/iserv/bundles/iservtwigcomponents/js/components.1c7b5b38.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[200] 22:00:08.887 GET    200 https://are-intern.de/iserv/bundles/iservform/js/form.d4ea0f7f.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[201] 22:00:08.887 GET    200 https://are-intern.de/iserv/bundles/iservautocomplete/js/autocomplete.e0cf971d.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[202] 22:00:08.887 GET    200 https://are-intern.de/iserv/assets/base/js/routing.fd97a588.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[203] 22:00:08.887 GET    200 https://are-intern.de/iserv/js/assets/de.53de1e9c.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[204] 22:00:08.887 GET    200 https://are-intern.de/iserv/bundles/iservfilesystem/js/lang/de.9ec3d224.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[205] 22:00:08.887 GET    200 https://are-intern.de/iserv/js/static/js/lang/de_DE.dcb0af77.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[206] 22:00:08.888 GET    200 https://are-intern.de/iserv/bundles/iservform/js/form.de.451a60ff.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[207] 22:00:08.888 GET    200 https://are-intern.de/iserv/assets/core/js/core.e5010a06.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[208] 22:00:08.888 GET    200 https://are-intern.de/iserv/assets/telemetry/js/global/telemetry.19867445.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[209] 22:00:08.888 GET    200 https://are-intern.de/iserv/bundles/iservfilesystem/js/global.d9b555d8.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[210] 22:00:08.888 GET    200 https://are-intern.de/iserv/audio/static/js/audio.edd6579b.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[211] 22:00:08.888 GET    200 https://are-intern.de/iserv/assets/file/js/global.4c2b797e.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[212] 22:00:08.888 GET    200 https://are-intern.de/iserv/js/assets/fos_js_routes.8c3d7a40.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[213] 22:00:08.888 GET    200 https://are-intern.de/iserv/bundles/iservcrud/js/lang/de.3030a209.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[214] 22:00:08.889 GET    200 https://are-intern.de/iserv/bundles/iservcrud/js/crud.60920a55.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[215] 22:00:08.889 GET    200 https://are-intern.de/iserv/js/static/js/datatables.952e5bed.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[216] 22:00:08.889 GET    200 https://are-intern.de/iserv/assets/exercise/js/status.d249885c.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[217] 22:00:08.889 GET    200 https://are-intern.de/iserv/assets/exercise/js/responsive.14ba99f4.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[218] 22:00:08.889 GET    200 https://are-intern.de/iserv/static/js/legacy/ajax-intercept.819d9260.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[219] 22:00:08.889 GET    200 https://are-intern.de/iserv/avatar/static/js/avatar_global.f5bf7ba1.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[220] 22:00:08.889 GET    200 https://are-intern.de/iserv/messenger/static/assets/overlay-loader-Bq-AuMwD.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[221] 22:00:08.890 GET    200 https://are-intern.de/iserv/static/js/app/notifications.7b013ffa.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[222] 22:00:08.969 GET    200 https://are-intern.de/iserv/manifest.json
+[223] 22:00:09.191 GET    200 https://are-intern.de/iserv/css/static/fonts/SourceSansPro-Regular.1402accb.woff2
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[224] 22:00:09.191 GET    200 https://are-intern.de/iserv/css/static/fonts/SourceSansPro-Semibold.ee990a93.woff2
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[225] 22:00:09.192 GET    200 https://are-intern.de/iserv/css/static/fonts/SourceSansPro-Italic.b18071ef.woff2
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[226] 22:00:09.193 GET    200 https://are-intern.de/iserv/css/static/fonts/fa-light-300.a68ed2d1.woff2
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[227] 22:00:09.252 GET    200 https://are-intern.de/iserv/avatar/api/id/121a7d99-6ed9-4b3a-8770-dbfeee87d2f0?width=60&height=60&format=webp
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[228] 22:00:09.722 GET    200 https://are-intern.de/iserv/messenger/static/assets/override-cache-Div4jqn8.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[229] 22:00:09.722 GET    200 https://are-intern.de/iserv/messenger/static/assets/matrix-js-sdk-BwGX121b.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[230] 22:00:09.722 GET    200 https://are-intern.de/iserv/messenger/static/assets/throttle-fCUckqO4.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[231] 22:00:10.011 GET    200 https://are-intern.de/iserv/app/navigation/badges
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[232] 22:00:10.019 GET    200 https://are-intern.de/iserv/notification/api/v1/notifications
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[233] 22:00:10.390 GET    200 https://are-intern.de/iserv/notification/api/v1/notifications/sse?since=2026-11-21T22:00:10.386Z&lastId=3247501
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[234] 22:00:11.960 GET    200 https://are-intern.de/iserv/exercise/past/exercise/show/412
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[235] 22:00:12.478 GET    200 https://are-intern.de/iserv/css/static/css/iserv.9a666edb.css
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[236] 22:00:12.478 GET    200 https://are-intern.de/iserv/static/css/portal-web.ad6b036e.css
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[237] 22:00:12.478 GET    200 https://are-intern.de/iserv/bundles/iservbootstrap/css/bootstrap.efa9d847.css
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[238] 22:00:12.478 GET    200 https://are-intern.de/iserv/bundles/iservform/js/form.d4ea0f7f.css
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[239] 22:00:12.479 GET    200 https://are-intern.de/iserv/bundles/iservautocomplete/js/autocomplete.e0cf971d.css
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[240] 22:00:12.479 GET    200 https://are-intern.de/iserv/js/static/js/iserv.2083737f.css
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[241] 22:00:12.479 GET    200 https://are-intern.de/iserv/assets/core/css/core.030ee707.css
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[242] 22:00:12.479 GET    200 https://are-intern.de/iserv/bundles/iservfilesystem/css/global.0da84889.css
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[243] 22:00:12.479 GET    200 https://are-intern.de/iserv/assets/addressbook/css/global.b7f279fa.css
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[244] 22:00:12.480 GET    200 https://are-intern.de/iserv/audio/static/css/audio.98f541f1.css
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[245] 22:00:12.480 GET    200 https://are-intern.de/iserv/assets/file/css/global.be324c5d.css
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[246] 22:00:12.480 GET    200 https://are-intern.de/iserv/bundles/iservcrud/css/crud.57bf3a48.css
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[247] 22:00:12.480 GET    200 https://are-intern.de/iserv/assets/exercise/css/exercise.9c9ce3a8.css
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[248] 22:00:12.481 GET    200 https://are-intern.de/iserv/messenger/static/assets/notifications-wcogsepa.css
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[249] 22:00:12.481 GET    200 https://are-intern.de/iserv/css/static/img/logo_white.118ffce4.svg
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[250] 22:00:12.481 GET    200 https://are-intern.de/iserv/css/static/img/logo.a0b67669.svg
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[251] 22:00:12.481 GET    200 https://are-intern.de/iserv/messenger/static/assets/messenger-D4PhcqNR.svg
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[252] 22:00:12.481 GET    200 https://are-intern.de/iserv/assets/file/img/file.a9483925.svg
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[253] 22:00:12.482 GET    200 https://are-intern.de/iserv/assets/exercise/img/exercise.1575da75.svg
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[254] 22:00:12.482 GET    200 https://are-intern.de/iserv/assets/course-selection/img/course-selection.1838d9b8.svg
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[255] 22:00:12.482 GET    200 https://are-intern.de/iserv/eduplacesconnector/static/img/eduplaces.v2.svg
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[256] 22:00:12.482 GET    200 https://are-intern.de/iserv/assets/addressbook/img/addressbook.5b8c507a.svg
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[257] 22:00:12.482 GET    200 https://are-intern.de/iserv/assets/print/img/printer.06b0be72.svg
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[258] 22:00:12.482 GET    200 https://are-intern.de/iserv/static/module/help/help.svg
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[259] 22:00:12.483 GET    200 https://are-intern.de/iserv/assets/news/img/news.47b6100b.svg
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[260] 22:00:12.483 GET    200 https://are-intern.de/iserv/dsa-timetable/static/img/timetable.svg
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[261] 22:00:12.483 GET    200 https://are-intern.de/iserv/assets/poll/img/poll.7c40818e.svg
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[262] 22:00:12.483 GET    200 https://are-intern.de/iserv/assets/mailinglist/img/mailinglist.65d8a904.svg
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[263] 22:00:12.483 GET    200 https://are-intern.de/iserv/img/default/16/file-ftext.png
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[264] 22:00:12.483 GET    200 https://are-intern.de/iserv/img/default/16/act-user.png
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[265] 22:00:12.484 GET    200 https://are-intern.de/iserv/img/default/16/file-img.png
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[266] 22:00:12.484 GET    200 https://are-intern.de/iserv/static/js/portal.a45bdd01.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[267] 22:00:12.484 GET    200 https://are-intern.de/iserv/static/js/polyfill.379db763.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[268] 22:00:12.484 GET    200 https://are-intern.de/iserv/static/js/lang/de.4f549fb0.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[269] 22:00:12.484 GET    200 https://are-intern.de/iserv/js/static/js/jquery.407c2f04.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[270] 22:00:12.484 GET    200 https://are-intern.de/iserv/js/static/js/bootstrap.d5a35287.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[271] 22:00:12.484 GET    200 https://are-intern.de/iserv/js/static/js/polyfill.0a8b3f9e.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[272] 22:00:12.485 GET    200 https://are-intern.de/iserv/js/static/js/iserv.2083737f.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[273] 22:00:12.485 GET    200 https://are-intern.de/iserv/bundles/iservbootstrap/js/bootstrap.f9b1d643.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[274] 22:00:12.485 GET    200 https://are-intern.de/iserv/bundles/iservtwigcomponents/js/components.1c7b5b38.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[275] 22:00:12.485 GET    200 https://are-intern.de/iserv/bundles/iservform/js/form.d4ea0f7f.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[276] 22:00:12.485 GET    200 https://are-intern.de/iserv/bundles/iservautocomplete/js/autocomplete.e0cf971d.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[277] 22:00:12.485 GET    200 https://are-intern.de/iserv/assets/base/js/routing.fd97a588.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[278] 22:00:12.485 GET    200 https://are-intern.de/iserv/js/assets/de.53de1e9c.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[279] 22:00:12.485 GET    200 https://are-intern.de/iserv/bundles/iservfilesystem/js/lang/de.9ec3d224.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[280] 22:00:12.486 GET    200 https://are-intern.de/iserv/js/static/js/lang/de_DE.dcb0af77.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[281] 22:00:12.486 GET    200 https://are-intern.de/iserv/bundles/iservform/js/form.de.451a60ff.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[282] 22:00:12.486 GET    200 https://are-intern.de/iserv/assets/core/js/core.e5010a06.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[283] 22:00:12.486 GET    200 https://are-intern.de/iserv/assets/telemetry/js/global/telemetry.19867445.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[284] 22:00:12.486 GET    200 https://are-intern.de/iserv/bundles/iservfilesystem/js/global.d9b555d8.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[285] 22:00:12.486 GET    200 https://are-intern.de/iserv/audio/static/js/audio.edd6579b.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[286] 22:00:12.486 GET    200 https://are-intern.de/iserv/assets/file/js/global.4c2b797e.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[287] 22:00:12.487 GET    200 https://are-intern.de/iserv/js/assets/fos_js_routes.8c3d7a40.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[288] 22:00:12.487 GET    200 https://are-intern.de/iserv/assets/exercise/js/show_tags.f7036ae9.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[289] 22:00:12.487 GET    200 https://are-intern.de/iserv/assets/exercise/js/submit.463cd211.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[290] 22:00:12.487 GET    200 https://are-intern.de/iserv/assets/exercise/js/attachments.5c3e845b.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[291] 22:00:12.487 GET    200 https://are-intern.de/iserv/assets/exercise/js/delete_confirm.b6220bda.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[292] 22:00:12.487 GET    200 https://are-intern.de/iserv/assets/exercise/js/submission_delete.0ff2fb2e.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[293] 22:00:12.487 GET    200 https://are-intern.de/iserv/assets/vendor/js/tinymce5.66f53bae.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[294] 22:00:12.488 GET    200 https://are-intern.de/iserv/assets/vendor/js/tinymce5-de.c4565b7d.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[295] 22:00:12.488 GET    200 https://are-intern.de/iserv/assets/exercise/js/exercise-editor.1e9a2212.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[296] 22:00:12.488 GET    200 https://are-intern.de/iserv/static/js/legacy/ajax-intercept.819d9260.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[297] 22:00:12.488 GET    200 https://are-intern.de/iserv/avatar/static/js/avatar_global.f5bf7ba1.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[298] 22:00:12.488 GET    200 https://are-intern.de/iserv/messenger/static/assets/overlay-loader-Bq-AuMwD.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[299] 22:00:12.489 GET    200 https://are-intern.de/iserv/static/js/app/notifications.7b013ffa.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[300] 22:00:12.559 GET    200 https://are-intern.de/iserv/manifest.json
+[301] 22:00:12.809 GET    200 https://are-intern.de/iserv/css/static/fonts/SourceSansPro-Regular.1402accb.woff2
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[302] 22:00:12.810 GET    200 https://are-intern.de/iserv/css/static/fonts/SourceSansPro-Semibold.ee990a93.woff2
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[303] 22:00:12.813 GET    200 https://are-intern.de/iserv/css/static/fonts/fa-light-300.a68ed2d1.woff2
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[304] 22:00:12.859 GET    200 https://are-intern.de/iserv/avatar/api/id/121a7d99-6ed9-4b3a-8770-dbfeee87d2f0?width=60&height=60&format=webp
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[305] 22:00:13.378 GET    200 https://are-intern.de/iserv/messenger/static/assets/override-cache-Div4jqn8.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[306] 22:00:13.378 GET    200 https://are-intern.de/iserv/messenger/static/assets/matrix-js-sdk-BwGX121b.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[307] 22:00:13.378 GET    200 https://are-intern.de/iserv/messenger/static/assets/throttle-fCUckqO4.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[308] 22:00:13.569 GET    200 https://are-intern.de/iserv/app/navigation/badges
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[309] 22:00:13.576 GET    200 https://are-intern.de/iserv/notification/api/v1/notifications
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[310] 22:00:13.934 GET    200 https://are-intern.de/iserv/notification/api/v1/notifications/sse?since=2026-11-21T22:00:13.933Z&lastId=3247501
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[311] 22:00:16.559 GET    200 https://are-intern.de/iserv/exercise/past/exercise
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[312] 22:00:17.055 GET    200 https://are-intern.de/iserv/css/static/css/iserv.9a666edb.css
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[313] 22:00:17.055 GET    200 https://are-intern.de/iserv/static/css/portal-web.ad6b036e.css
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[314] 22:00:17.055 GET    200 https://are-intern.de/iserv/bundles/iservbootstrap/css/bootstrap.efa9d847.css
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[315] 22:00:17.055 GET    200 https://are-intern.de/iserv/bundles/iservform/js/form.d4ea0f7f.css
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[316] 22:00:17.056 GET    200 https://are-intern.de/iserv/bundles/iservautocomplete/js/autocomplete.e0cf971d.css
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[317] 22:00:17.056 GET    200 https://are-intern.de/iserv/js/static/js/iserv.2083737f.css
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[318] 22:00:17.056 GET    200 https://are-intern.de/iserv/assets/core/css/core.030ee707.css
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[319] 22:00:17.056 GET    200 https://are-intern.de/iserv/bundles/iservfilesystem/css/global.0da84889.css
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[320] 22:00:17.057 GET    200 https://are-intern.de/iserv/assets/addressbook/css/global.b7f279fa.css
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[321] 22:00:17.057 GET    200 https://are-intern.de/iserv/audio/static/css/audio.98f541f1.css
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[322] 22:00:17.057 GET    200 https://are-intern.de/iserv/assets/file/css/global.be324c5d.css
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[323] 22:00:17.057 GET    200 https://are-intern.de/iserv/bundles/iservcrud/css/crud.57bf3a48.css
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[324] 22:00:17.058 GET    200 https://are-intern.de/iserv/js/static/js/datatables.952e5bed.css
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[325] 22:00:17.058 GET    200 https://are-intern.de/iserv/assets/exercise/css/user-index.ee7296ff.css
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[326] 22:00:17.058 GET    200 https://are-intern.de/iserv/assets/exercise/css/tag.b79824ee.css
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[327] 22:00:17.058 GET    200 https://are-intern.de/iserv/messenger/static/assets/notifications-wcogsepa.css
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[328] 22:00:17.059 GET    200 https://are-intern.de/iserv/css/static/img/logo_white.118ffce4.svg
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[329] 22:00:17.059 GET    200 https://are-intern.de/iserv/css/static/img/logo.a0b67669.svg
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[330] 22:00:17.059 GET    200 https://are-intern.de/iserv/messenger/static/assets/messenger-D4PhcqNR.svg
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[331] 22:00:17.059 GET    200 https://are-intern.de/iserv/assets/file/img/file.a9483925.svg
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[332] 22:00:17.060 GET    200 https://are-intern.de/iserv/assets/exercise/img/exercise.1575da75.svg
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[333] 22:00:17.060 GET    200 https://are-intern.de/iserv/assets/course-selection/img/course-selection.1838d9b8.svg
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[334] 22:00:17.060 GET    200 https://are-intern.de/iserv/eduplacesconnector/static/img/eduplaces.v2.svg
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[335] 22:00:17.060 GET    200 https://are-intern.de/iserv/assets/addressbook/img/addressbook.5b8c507a.svg
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[336] 22:00:17.060 GET    200 https://are-intern.de/iserv/assets/print/img/printer.06b0be72.svg
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[337] 22:00:17.061 GET    200 https://are-intern.de/iserv/static/module/help/help.svg
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[338] 22:00:17.061 GET    200 https://are-intern.de/iserv/assets/news/img/news.47b6100b.svg
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[339] 22:00:17.061 GET    200 https://are-intern.de/iserv/dsa-timetable/static/img/timetable.svg
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[340] 22:00:17.061 GET    200 https://are-intern.de/iserv/assets/poll/img/poll.7c40818e.svg
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[341] 22:00:17.062 GET    200 https://are-intern.de/iserv/assets/mailinglist/img/mailinglist.65d8a904.svg
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[342] 22:00:17.062 GET    200 https://are-intern.de/iserv/static/js/portal.a45bdd01.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[343] 22:00:17.062 GET    200 https://are-intern.de/iserv/static/js/polyfill.379db763.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[344] 22:00:17.062 GET    200 https://are-intern.de/iserv/static/js/lang/de.4f549fb0.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[345] 22:00:17.062 GET    200 https://are-intern.de/iserv/js/static/js/jquery.407c2f04.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[346] 22:00:17.063 GET    200 https://are-intern.de/iserv/js/static/js/bootstrap.d5a35287.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[347] 22:00:17.063 GET    200 https://are-intern.de/iserv/js/static/js/polyfill.0a8b3f9e.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[348] 22:00:17.063 GET    200 https://are-intern.de/iserv/js/static/js/iserv.2083737f.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[349] 22:00:17.063 GET    200 https://are-intern.de/iserv/bundles/iservbootstrap/js/bootstrap.f9b1d643.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[350] 22:00:17.063 GET    200 https://are-intern.de/iserv/bundles/iservtwigcomponents/js/components.1c7b5b38.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[351] 22:00:17.064 GET    200 https://are-intern.de/iserv/bundles/iservform/js/form.d4ea0f7f.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[352] 22:00:17.064 GET    200 https://are-intern.de/iserv/bundles/iservautocomplete/js/autocomplete.e0cf971d.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[353] 22:00:17.064 GET    200 https://are-intern.de/iserv/assets/base/js/routing.fd97a588.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[354] 22:00:17.064 GET    200 https://are-intern.de/iserv/js/assets/de.53de1e9c.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[355] 22:00:17.064 GET    200 https://are-intern.de/iserv/bundles/iservfilesystem/js/lang/de.9ec3d224.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[356] 22:00:17.064 GET    200 https://are-intern.de/iserv/js/static/js/lang/de_DE.dcb0af77.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[357] 22:00:17.064 GET    200 https://are-intern.de/iserv/bundles/iservform/js/form.de.451a60ff.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[358] 22:00:17.064 GET    200 https://are-intern.de/iserv/assets/core/js/core.e5010a06.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[359] 22:00:17.065 GET    200 https://are-intern.de/iserv/assets/telemetry/js/global/telemetry.19867445.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[360] 22:00:17.065 GET    200 https://are-intern.de/iserv/bundles/iservfilesystem/js/global.d9b555d8.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[361] 22:00:17.065 GET    200 https://are-intern.de/iserv/audio/static/js/audio.edd6579b.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[362] 22:00:17.065 GET    200 https://are-intern.de/iserv/assets/file/js/global.4c2b797e.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[363] 22:00:17.065 GET    200 https://are-intern.de/iserv/js/assets/fos_js_routes.8c3d7a40.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[364] 22:00:17.065 GET    200 https://are-intern.de/iserv/bundles/iservcrud/js/lang/de.3030a209.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[365] 22:00:17.066 GET    200 https://are-intern.de/iserv/bundles/iservcrud/js/crud.60920a55.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[366] 22:00:17.066 GET    200 https://are-intern.de/iserv/js/static/js/datatables.952e5bed.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[367] 22:00:17.066 GET    200 https://are-intern.de/iserv/assets/exercise/js/status.d249885c.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[368] 22:00:17.066 GET    200 https://are-intern.de/iserv/assets/exercise/js/responsive.14ba99f4.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[369] 22:00:17.066 GET    200 https://are-intern.de/iserv/static/js/legacy/ajax-intercept.819d9260.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[370] 22:00:17.066 GET    200 https://are-intern.de/iserv/avatar/static/js/avatar_global.f5bf7ba1.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[371] 22:00:17.066 GET    200 https://are-intern.de/iserv/messenger/static/assets/overlay-loader-Bq-AuMwD.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[372] 22:00:17.067 GET    200 https://are-intern.de/iserv/static/js/app/notifications.7b013ffa.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[373] 22:00:17.152 GET    200 https://are-intern.de/iserv/manifest.json
+[374] 22:00:17.378 GET    200 https://are-intern.de/iserv/css/static/fonts/SourceSansPro-Regular.1402accb.woff2
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[375] 22:00:17.379 GET    200 https://are-intern.de/iserv/css/static/fonts/SourceSansPro-Semibold.ee990a93.woff2
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[376] 22:00:17.380 GET    200 https://are-intern.de/iserv/css/static/fonts/SourceSansPro-Italic.b18071ef.woff2
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[377] 22:00:17.381 GET    200 https://are-intern.de/iserv/css/static/fonts/fa-light-300.a68ed2d1.woff2
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[378] 22:00:17.400 GET    200 https://are-intern.de/iserv/avatar/api/id/121a7d99-6ed9-4b3a-8770-dbfeee87d2f0?width=60&height=60&format=webp
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[379] 22:00:17.929 GET    200 https://are-intern.de/iserv/messenger/static/assets/override-cache-Div4jqn8.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[380] 22:00:17.929 GET    200 https://are-intern.de/iserv/messenger/static/assets/matrix-js-sdk-BwGX121b.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[381] 22:00:17.930 GET    200 https://are-intern.de/iserv/messenger/static/assets/throttle-fCUckqO4.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[382] 22:00:18.292 GET    200 https://are-intern.de/iserv/app/navigation/badges
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[383] 22:00:18.300 GET    200 https://are-intern.de/iserv/notification/api/v1/notifications
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[384] 22:00:18.466 GET    200 https://are-intern.de/iserv/exercise/past/exercise/show/1006
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[385] 22:00:18.931 GET    200 https://are-intern.de/iserv/css/static/css/iserv.9a666edb.css
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[386] 22:00:18.931 GET    200 https://are-intern.de/iserv/static/css/portal-web.ad6b036e.css
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[387] 22:00:18.931 GET    200 https://are-intern.de/iserv/bundles/iservbootstrap/css/bootstrap.efa9d847.css
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[388] 22:00:18.931 GET    200 https://are-intern.de/iserv/bundles/iservform/js/form.d4ea0f7f.css
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[389] 22:00:18.931 GET    200 https://are-intern.de/iserv/bundles/iservautocomplete/js/autocomplete.e0cf971d.css
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[390] 22:00:18.931 GET    200 https://are-intern.de/iserv/js/static/js/iserv.2083737f.css
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[391] 22:00:18.932 GET    200 https://are-intern.de/iserv/assets/core/css/core.030ee707.css
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[392] 22:00:18.932 GET    200 https://are-intern.de/iserv/bundles/iservfilesystem/css/global.0da84889.css
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[393] 22:00:18.932 GET    200 https://are-intern.de/iserv/assets/addressbook/css/global.b7f279fa.css
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[394] 22:00:18.932 GET    200 https://are-intern.de/iserv/audio/static/css/audio.98f541f1.css
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[395] 22:00:18.932 GET    200 https://are-intern.de/iserv/assets/file/css/global.be324c5d.css
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[396] 22:00:18.932 GET    200 https://are-intern.de/iserv/bundles/iservcrud/css/crud.57bf3a48.css
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[397] 22:00:18.932 GET    200 https://are-intern.de/iserv/assets/exercise/css/exercise.9c9ce3a8.css
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[398] 22:00:18.932 GET    200 https://are-intern.de/iserv/messenger/static/assets/notifications-wcogsepa.css
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[399] 22:00:18.933 GET    200 https://are-intern.de/iserv/css/static/img/logo_white.118ffce4.svg
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[400] 22:00:18.933 GET    200 https://are-intern.de/iserv/css/static/img/logo.a0b67669.svg
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[401] 22:00:18.933 GET    200 https://are-intern.de/iserv/messenger/static/assets/messenger-D4PhcqNR.svg
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[402] 22:00:18.933 GET    200 https://are-intern.de/iserv/assets/file/img/file.a9483925.svg
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[403] 22:00:18.933 GET    200 https://are-intern.de/iserv/assets/exercise/img/exercise.1575da75.svg
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[404] 22:00:18.933 GET    200 https://are-intern.de/iserv/assets/course-selection/img/course-selection.1838d9b8.svg
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[405] 22:00:18.933 GET    200 https://are-intern.de/iserv/eduplacesconnector/static/img/eduplaces.v2.svg
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[406] 22:00:18.934 GET    200 https://are-intern.de/iserv/assets/addressbook/img/addressbook.5b8c507a.svg
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[407] 22:00:18.934 GET    200 https://are-intern.de/iserv/assets/print/img/printer.06b0be72.svg
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[408] 22:00:18.934 GET    200 https://are-intern.de/iserv/static/module/help/help.svg
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[409] 22:00:18.934 GET    200 https://are-intern.de/iserv/assets/news/img/news.47b6100b.svg
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[410] 22:00:18.934 GET    200 https://are-intern.de/iserv/dsa-timetable/static/img/timetable.svg
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[411] 22:00:18.934 GET    200 https://are-intern.de/iserv/assets/poll/img/poll.7c40818e.svg
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[412] 22:00:18.934 GET    200 https://are-intern.de/iserv/assets/mailinglist/img/mailinglist.65d8a904.svg
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[413] 22:00:18.934 GET    200 https://are-intern.de/iserv/img/default/16/file-ftext.png
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[414] 22:00:18.934 GET    200 https://are-intern.de/iserv/img/default/16/act-user.png
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[415] 22:00:18.934 GET    200 https://are-intern.de/iserv/static/js/portal.a45bdd01.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[416] 22:00:18.934 GET    200 https://are-intern.de/iserv/static/js/polyfill.379db763.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[417] 22:00:18.934 GET    200 https://are-intern.de/iserv/static/js/lang/de.4f549fb0.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[418] 22:00:18.934 GET    200 https://are-intern.de/iserv/js/static/js/jquery.407c2f04.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[419] 22:00:18.935 GET    200 https://are-intern.de/iserv/js/static/js/bootstrap.d5a35287.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[420] 22:00:18.935 GET    200 https://are-intern.de/iserv/js/static/js/polyfill.0a8b3f9e.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[421] 22:00:18.935 GET    200 https://are-intern.de/iserv/js/static/js/iserv.2083737f.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[422] 22:00:18.935 GET    200 https://are-intern.de/iserv/bundles/iservbootstrap/js/bootstrap.f9b1d643.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[423] 22:00:18.935 GET    200 https://are-intern.de/iserv/bundles/iservtwigcomponents/js/components.1c7b5b38.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[424] 22:00:18.935 GET    200 https://are-intern.de/iserv/bundles/iservform/js/form.d4ea0f7f.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[425] 22:00:18.935 GET    200 https://are-intern.de/iserv/bundles/iservautocomplete/js/autocomplete.e0cf971d.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[426] 22:00:18.935 GET    200 https://are-intern.de/iserv/assets/base/js/routing.fd97a588.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[427] 22:00:18.935 GET    200 https://are-intern.de/iserv/js/assets/de.53de1e9c.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[428] 22:00:18.935 GET    200 https://are-intern.de/iserv/bundles/iservfilesystem/js/lang/de.9ec3d224.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[429] 22:00:18.935 GET    200 https://are-intern.de/iserv/js/static/js/lang/de_DE.dcb0af77.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[430] 22:00:18.935 GET    200 https://are-intern.de/iserv/bundles/iservform/js/form.de.451a60ff.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[431] 22:00:18.936 GET    200 https://are-intern.de/iserv/assets/core/js/core.e5010a06.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[432] 22:00:18.936 GET    200 https://are-intern.de/iserv/assets/telemetry/js/global/telemetry.19867445.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[433] 22:00:18.936 GET    200 https://are-intern.de/iserv/bundles/iservfilesystem/js/global.d9b555d8.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[434] 22:00:18.936 GET    200 https://are-intern.de/iserv/audio/static/js/audio.edd6579b.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[435] 22:00:18.936 GET    200 https://are-intern.de/iserv/assets/file/js/global.4c2b797e.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[436] 22:00:18.936 GET    200 https://are-intern.de/iserv/js/assets/fos_js_routes.8c3d7a40.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[437] 22:00:18.936 GET    200 https://are-intern.de/iserv/assets/exercise/js/show_tags.f7036ae9.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[438] 22:00:18.936 GET    200 https://are-intern.de/iserv/assets/exercise/js/submit.463cd211.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[439] 22:00:18.936 GET    200 https://are-intern.de/iserv/assets/exercise/js/attachments.5c3e845b.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[440] 22:00:18.936 GET    200 https://are-intern.de/iserv/assets/exercise/js/delete_confirm.b6220bda.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[441] 22:00:18.936 GET    200 https://are-intern.de/iserv/assets/exercise/js/submission_delete.0ff2fb2e.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[442] 22:00:18.937 GET    200 https://are-intern.de/iserv/assets/vendor/js/tinymce5.66f53bae.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[443] 22:00:18.937 GET    200 https://are-intern.de/iserv/assets/vendor/js/tinymce5-de.c4565b7d.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[444] 22:00:18.937 GET    200 https://are-intern.de/iserv/assets/exercise/js/exercise-editor.1e9a2212.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[445] 22:00:18.937 GET    200 https://are-intern.de/iserv/static/js/legacy/ajax-intercept.819d9260.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[446] 22:00:18.937 GET    200 https://are-intern.de/iserv/avatar/static/js/avatar_global.f5bf7ba1.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[447] 22:00:18.937 GET    200 https://are-intern.de/iserv/messenger/static/assets/overlay-loader-Bq-AuMwD.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[448] 22:00:18.937 GET    200 https://are-intern.de/iserv/static/js/app/notifications.7b013ffa.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[449] 22:00:18.991 GET    200 https://are-intern.de/iserv/manifest.json
+[450] 22:00:19.164 GET    200 https://are-intern.de/iserv/css/static/fonts/SourceSansPro-Regular.1402accb.woff2
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[451] 22:00:19.165 GET    200 https://are-intern.de/iserv/css/static/fonts/SourceSansPro-Semibold.ee990a93.woff2
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[452] 22:00:19.168 GET    200 https://are-intern.de/iserv/css/static/fonts/fa-light-300.a68ed2d1.woff2
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[453] 22:00:19.180 GET    200 https://are-intern.de/iserv/avatar/api/id/121a7d99-6ed9-4b3a-8770-dbfeee87d2f0?width=60&height=60&format=webp
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[454] 22:00:19.664 GET    200 https://are-intern.de/iserv/messenger/static/assets/override-cache-Div4jqn8.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[455] 22:00:19.665 GET    200 https://are-intern.de/iserv/messenger/static/assets/matrix-js-sdk-BwGX121b.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[456] 22:00:19.665 GET    200 https://are-intern.de/iserv/messenger/static/assets/throttle-fCUckqO4.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[457] 22:00:19.848 GET    200 https://are-intern.de/iserv/app/navigation/badges
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[458] 22:00:19.854 GET    200 https://are-intern.de/iserv/notification/api/v1/notifications
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[459] 22:00:20.220 GET    200 https://are-intern.de/iserv/notification/api/v1/notifications/sse?since=2026-11-21T22:00:20.219Z&lastId=3247501
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[460] 22:00:22.946 GET    200 https://are-intern.de/iserv/exercise/past/exercise
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[461] 22:00:23.560 GET    200 https://are-intern.de/iserv/css/static/css/iserv.9a666edb.css
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[462] 22:00:23.560 GET    200 https://are-intern.de/iserv/static/css/portal-web.ad6b036e.css
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[463] 22:00:23.560 GET    200 https://are-intern.de/iserv/bundles/iservbootstrap/css/bootstrap.efa9d847.css
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[464] 22:00:23.561 GET    200 https://are-intern.de/iserv/bundles/iservform/js/form.d4ea0f7f.css
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[465] 22:00:23.561 GET    200 https://are-intern.de/iserv/bundles/iservautocomplete/js/autocomplete.e0cf971d.css
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[466] 22:00:23.561 GET    200 https://are-intern.de/iserv/js/static/js/iserv.2083737f.css
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[467] 22:00:23.561 GET    200 https://are-intern.de/iserv/assets/core/css/core.030ee707.css
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[468] 22:00:23.561 GET    200 https://are-intern.de/iserv/bundles/iservfilesystem/css/global.0da84889.css
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[469] 22:00:23.562 GET    200 https://are-intern.de/iserv/assets/addressbook/css/global.b7f279fa.css
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[470] 22:00:23.562 GET    200 https://are-intern.de/iserv/audio/static/css/audio.98f541f1.css
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[471] 22:00:23.562 GET    200 https://are-intern.de/iserv/assets/file/css/global.be324c5d.css
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[472] 22:00:23.562 GET    200 https://are-intern.de/iserv/bundles/iservcrud/css/crud.57bf3a48.css
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[473] 22:00:23.562 GET    200 https://are-intern.de/iserv/js/static/js/datatables.952e5bed.css
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[474] 22:00:23.563 GET    200 https://are-intern.de/iserv/assets/exercise/css/user-index.ee7296ff.css
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[475] 22:00:23.563 GET    200 https://are-intern.de/iserv/assets/exercise/css/tag.b79824ee.css
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[476] 22:00:23.563 GET    200 https://are-intern.de/iserv/messenger/static/assets/notifications-wcogsepa.css
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[477] 22:00:23.563 GET    200 https://are-intern.de/iserv/css/static/img/logo_white.118ffce4.svg
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[478] 22:00:23.563 GET    200 https://are-intern.de/iserv/css/static/img/logo.a0b67669.svg
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[479] 22:00:23.564 GET    200 https://are-intern.de/iserv/messenger/static/assets/messenger-D4PhcqNR.svg
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[480] 22:00:23.564 GET    200 https://are-intern.de/iserv/assets/file/img/file.a9483925.svg
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[481] 22:00:23.564 GET    200 https://are-intern.de/iserv/assets/exercise/img/exercise.1575da75.svg
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[482] 22:00:23.564 GET    200 https://are-intern.de/iserv/assets/course-selection/img/course-selection.1838d9b8.svg
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[483] 22:00:23.564 GET    200 https://are-intern.de/iserv/eduplacesconnector/static/img/eduplaces.v2.svg
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[484] 22:00:23.564 GET    200 https://are-intern.de/iserv/assets/addressbook/img/addressbook.5b8c507a.svg
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[485] 22:00:23.564 GET    200 https://are-intern.de/iserv/assets/print/img/printer.06b0be72.svg
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[486] 22:00:23.564 GET    200 https://are-intern.de/iserv/static/module/help/help.svg
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[487] 22:00:23.565 GET    200 https://are-intern.de/iserv/assets/news/img/news.47b6100b.svg
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[488] 22:00:23.565 GET    200 https://are-intern.de/iserv/dsa-timetable/static/img/timetable.svg
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[489] 22:00:23.565 GET    200 https://are-intern.de/iserv/assets/poll/img/poll.7c40818e.svg
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[490] 22:00:23.565 GET    200 https://are-intern.de/iserv/assets/mailinglist/img/mailinglist.65d8a904.svg
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[491] 22:00:23.565 GET    200 https://are-intern.de/iserv/static/js/portal.a45bdd01.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[492] 22:00:23.565 GET    200 https://are-intern.de/iserv/static/js/polyfill.379db763.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[493] 22:00:23.566 GET    200 https://are-intern.de/iserv/static/js/lang/de.4f549fb0.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[494] 22:00:23.566 GET    200 https://are-intern.de/iserv/js/static/js/jquery.407c2f04.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[495] 22:00:23.566 GET    200 https://are-intern.de/iserv/js/static/js/bootstrap.d5a35287.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[496] 22:00:23.566 GET    200 https://are-intern.de/iserv/js/static/js/polyfill.0a8b3f9e.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[497] 22:00:23.566 GET    200 https://are-intern.de/iserv/js/static/js/iserv.2083737f.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[498] 22:00:23.566 GET    200 https://are-intern.de/iserv/bundles/iservbootstrap/js/bootstrap.f9b1d643.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[499] 22:00:23.566 GET    200 https://are-intern.de/iserv/bundles/iservtwigcomponents/js/components.1c7b5b38.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[500] 22:00:23.567 GET    200 https://are-intern.de/iserv/bundles/iservform/js/form.d4ea0f7f.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[501] 22:00:23.567 GET    200 https://are-intern.de/iserv/bundles/iservautocomplete/js/autocomplete.e0cf971d.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[502] 22:00:23.567 GET    200 https://are-intern.de/iserv/assets/base/js/routing.fd97a588.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[503] 22:00:23.567 GET    200 https://are-intern.de/iserv/js/assets/de.53de1e9c.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[504] 22:00:23.567 GET    200 https://are-intern.de/iserv/bundles/iservfilesystem/js/lang/de.9ec3d224.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[505] 22:00:23.567 GET    200 https://are-intern.de/iserv/js/static/js/lang/de_DE.dcb0af77.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[506] 22:00:23.568 GET    200 https://are-intern.de/iserv/bundles/iservform/js/form.de.451a60ff.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[507] 22:00:23.568 GET    200 https://are-intern.de/iserv/assets/core/js/core.e5010a06.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[508] 22:00:23.568 GET    200 https://are-intern.de/iserv/assets/telemetry/js/global/telemetry.19867445.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[509] 22:00:23.568 GET    200 https://are-intern.de/iserv/bundles/iservfilesystem/js/global.d9b555d8.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[510] 22:00:23.568 GET    200 https://are-intern.de/iserv/audio/static/js/audio.edd6579b.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[511] 22:00:23.568 GET    200 https://are-intern.de/iserv/assets/file/js/global.4c2b797e.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[512] 22:00:23.568 GET    200 https://are-intern.de/iserv/js/assets/fos_js_routes.8c3d7a40.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[513] 22:00:23.569 GET    200 https://are-intern.de/iserv/bundles/iservcrud/js/lang/de.3030a209.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[514] 22:00:23.569 GET    200 https://are-intern.de/iserv/bundles/iservcrud/js/crud.60920a55.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[515] 22:00:23.569 GET    200 https://are-intern.de/iserv/js/static/js/datatables.952e5bed.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[516] 22:00:23.569 GET    200 https://are-intern.de/iserv/assets/exercise/js/status.d249885c.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[517] 22:00:23.569 GET    200 https://are-intern.de/iserv/assets/exercise/js/responsive.14ba99f4.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[518] 22:00:23.569 GET    200 https://are-intern.de/iserv/static/js/legacy/ajax-intercept.819d9260.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[519] 22:00:23.570 GET    200 https://are-intern.de/iserv/avatar/static/js/avatar_global.f5bf7ba1.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[520] 22:00:23.570 GET    200 https://are-intern.de/iserv/messenger/static/assets/overlay-loader-Bq-AuMwD.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[521] 22:00:23.570 GET    200 https://are-intern.de/iserv/static/js/app/notifications.7b013ffa.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[522] 22:00:23.663 GET    200 https://are-intern.de/iserv/manifest.json
+[523] 22:00:23.862 GET    200 https://are-intern.de/iserv/css/static/fonts/SourceSansPro-Regular.1402accb.woff2
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[524] 22:00:23.863 GET    200 https://are-intern.de/iserv/css/static/fonts/SourceSansPro-Semibold.ee990a93.woff2
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[525] 22:00:23.863 GET    200 https://are-intern.de/iserv/css/static/fonts/SourceSansPro-Italic.b18071ef.woff2
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[526] 22:00:23.864 GET    200 https://are-intern.de/iserv/css/static/fonts/fa-light-300.a68ed2d1.woff2
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[527] 22:00:23.882 GET    200 https://are-intern.de/iserv/avatar/api/id/121a7d99-6ed9-4b3a-8770-dbfeee87d2f0?width=60&height=60&format=webp
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[528] 22:00:24.459 GET    200 https://are-intern.de/iserv/messenger/static/assets/override-cache-Div4jqn8.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[529] 22:00:24.459 GET    200 https://are-intern.de/iserv/messenger/static/assets/matrix-js-sdk-BwGX121b.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[530] 22:00:24.460 GET    200 https://are-intern.de/iserv/messenger/static/assets/throttle-fCUckqO4.js
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[531] 22:00:24.719 GET    200 https://are-intern.de/iserv/app/navigation/badges
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[532] 22:00:24.726 GET    200 https://are-intern.de/iserv/notification/api/v1/notifications
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
+[533] 22:00:25.062 GET    200 https://are-intern.de/iserv/notification/api/v1/notifications/sse?since=2026-11-21T22:00:25.057Z&lastId=3247501
+      req cookie: IServSession=U9Wi25…[REDACTED];  IServSAT=a1JDYj…[REDACTED];  IServSATId=988f92…[REDACTED];  nav-show-additional-modules=true
