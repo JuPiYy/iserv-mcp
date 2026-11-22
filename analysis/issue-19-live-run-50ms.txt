@@ -1,0 +1,38 @@
+mock iServ (latency=0.05s): http://127.0.0.1:61299/  (12 rooms, request_log active)
+baseline 9b2529e materialized at C:\Users\Josef.JOSEF\Code\iserv-mcp\.sessions\issue-19\analysis\_baseline_repo
+
+== phase 1: baseline (commit 9b2529e) ==
+  MCP server (baseline): http://127.0.0.1:61307/mcp  cwd=C:\Users\Josef.JOSEF\Code\iserv-mcp\.sessions\issue-19\analysis\_baseline_repo
+
+== phase 2: branch (perf/issue-19-one-sync-for-messages) ==
+  MCP server (branch): http://127.0.0.1:61456/mcp  cwd=C:\Users\Josef.JOSEF\Code\iserv-mcp\.sessions\issue-19
+
+== checks ==
+  [PASS] tools/list contains all 6 tools (branch)
+  [PASS] list_rooms returns 12 rooms with room_id/name/last_message_sent_at
+  [PASS] baseline messages did N syncs for N room_ids (measurement sanity)
+  [PASS] AC1: branch messages with N room_ids causes exactly 1 sync in the mock log
+  [PASS] messages returns exactly one entry per requested room_id, in order
+  [PASS] AC2: unknown room_id -> invalid_room entry (message kept)
+  [PASS] AC2: the other rooms are not aborted (room_name + messages present)
+  [PASS] message entries are slim (sender/body/sent_at, Z-suffix)
+  [PASS] AC3: messages payload identical to baseline (results unchanged)
+  [PASS] no credentials/tokens in messages result
+  [PASS] unread_messages returns room objects with messages
+  [PASS] context has clock fields and unread_count == unread_messages total
+
+== before/after (messages, 5 room_ids, latency 0.050s) ==
+baseline 9b2529e / messages      wall= 2.328s total= 43 sync=5 members=15 lookup=10 messages=4 event=1 setup=8 other=0
+branch perf/issue-19 / messages  wall= 1.267s total= 23 sync=1 members=3 lookup=6 messages=4 event=1 setup=8 other=0
+baseline / list_rooms            wall= 0.725s total= 13 sync=1 members=3 lookup=1 messages=0 event=0 setup=8 other=0
+branch / list_rooms              wall= 0.724s total= 13 sync=1 members=3 lookup=1 messages=0 event=0 setup=8 other=0
+baseline / unread_messages       wall= 0.736s total= 13 sync=1 members=1 lookup=3 messages=0 event=0 setup=8 other=0
+branch / unread_messages         wall= 0.734s total= 13 sync=1 members=1 lookup=3 messages=0 event=0 setup=8 other=0
+baseline / context               wall= 0.724s total= 13 sync=1 members=1 lookup=3 messages=0 event=0 setup=8 other=0
+branch / context                 wall= 0.733s total= 13 sync=1 members=1 lookup=3 messages=0 event=0 setup=8 other=0
+
+messages wall-time speedup: 1.84x; syncs 5 -> 1; total requests 43 -> 23
+
+results written to C:\Users\Josef.JOSEF\Code\iserv-mcp\.sessions\issue-19\analysis\issue-19-live-results.json
+
+== summary: 12/12 checks passed ==

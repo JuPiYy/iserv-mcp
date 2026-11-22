@@ -266,6 +266,66 @@ def test_messages_multiple_rooms_keep_per_room_errors(monkeypatch) -> None:
         assert set(entry["messages"][0]) == {"sender", "body", "sent_at"}
 
 
+def test_messages_resolves_room_list_once_for_all_room_ids(monkeypatch) -> None:
+    """Issue #19: N room_ids -> exactly ONE room-list resolution (one sync)."""
+    resolve_calls: list[int] = []
+
+    def fake_list_rooms_by_id(
+        session: Any, auth: dict[str, str], base_url: str
+    ) -> dict[str, tuple[str, str]]:
+        resolve_calls.append(1)
+        return {
+            "!a:server": ("Raum A", "!a:server"),
+            "!b:server": ("Raum B", "!b:server"),
+        }
+
+    def fake_get_last_messages(
+        session: Any,
+        auth: dict[str, str],
+        base_url: str,
+        room: tuple[str, str],
+        since: Any,
+        until: Any,
+        window_hours: float = 24.0,
+        **_kwargs: Any,
+    ) -> list[dict[str, Any]]:
+        return [
+            {
+                "sender": "@user:server",
+                "body": f"Nachricht aus {room[1]}",
+                "sent_at": "2026-01-01T12:00:00Z",
+            }
+        ]
+
+    monkeypatch.setattr(
+        iserv_mcp_server,
+        "authenticated_session",
+        lambda: _context_manager(object(), {}, "https://example.test"),
+    )
+    monkeypatch.setattr(iserv_mcp_server, "list_rooms_by_id", fake_list_rooms_by_id)
+    monkeypatch.setattr(iserv_mcp_server, "get_last_messages", fake_get_last_messages)
+
+    payload = _call_tool_list(
+        "messages",
+        {"room_ids": ["!a:server", "!unbekannt:server", "!b:server"]},
+    )
+
+    assert len(resolve_calls) == 1  # one sync for all room_ids, not one per room
+    assert [entry["room_id"] for entry in payload] == [
+        "!a:server",
+        "!unbekannt:server",
+        "!b:server",
+    ]
+    assert payload[0]["room_name"] == "Raum A"
+    assert payload[0]["messages"][0]["body"] == "Nachricht aus !a:server"
+    assert payload[1]["room_name"] is None
+    assert payload[1]["messages"] == []
+    assert payload[1]["error"]["code"] == "invalid_room"
+    assert "Kein Raum gefunden: !unbekannt:server" in payload[1]["error"]["message"]
+    assert payload[2]["room_name"] == "Raum B"
+    assert payload[2]["messages"][0]["body"] == "Nachricht aus !b:server"
+
+
 def test_messages_passes_parsed_time_window(monkeypatch) -> None:
     captured: dict[str, Any] = {}
     _mock_messenger(monkeypatch, captured=captured)
@@ -762,6 +822,55 @@ def test_get_unread_messages_explicit_since_returns_older_unread(
     assert rooms == []
 
 
+def test_list_rooms_by_id_performs_exactly_one_sync(monkeypatch) -> None:
+    """Issue #19: the room index needs ONE /sync, not one per room."""
+    sync = {
+        "rooms": {
+            "join": {
+                "!x:server": _sync_room("Raum X", [_event("$x1", NOW, body="hi")], 0),
+                "!y:server": _sync_room("Raum Y", [], 0),
+            }
+        }
+    }
+    calls = _install_sync_backend(monkeypatch, sync)
+
+    index = iserv_messenger_rooms.list_rooms_by_id(
+        None, {"user_id": "@me:server"}, "https://matrix"
+    )
+
+    assert index == {
+        "!x:server": ("Raum X", "!x:server"),
+        "!y:server": ("Raum Y", "!y:server"),
+    }
+    assert calls == ["/_matrix/client/v3/sync"]
+
+
+def test_find_room_by_id_stays_compatible_with_single_sync(monkeypatch) -> None:
+    sync = {
+        "rooms": {
+            "join": {
+                "!x:server": _sync_room("Raum X", [], 0),
+            }
+        }
+    }
+    calls = _install_sync_backend(monkeypatch, sync)
+    auth = {"user_id": "@me:server"}
+
+    assert (
+        iserv_messenger_rooms.find_room_by_id(
+            None, auth, "https://matrix", "!x:server"
+        )
+        == ("Raum X", "!x:server")
+    )
+    assert calls == ["/_matrix/client/v3/sync"]
+
+    with pytest.raises(ValueError, match="Kein Raum gefunden: !zz:server"):
+        iserv_messenger_rooms.find_room_by_id(
+            None, auth, "https://matrix", "!zz:server"
+        )
+    assert calls == ["/_matrix/client/v3/sync", "/_matrix/client/v3/sync"]
+
+
 def _mock_messenger(
     monkeypatch,
     *,
@@ -771,13 +880,18 @@ def _mock_messenger(
     """Replace the iServ session with an in-memory fake (no network)."""
 
     failing = set(failing_room_ids or ())
+    known_room_ids = ("!raum:server", "!a:server", "!b:server")
 
-    def fake_find_room_by_id(
-        session: Any, auth: dict[str, str], base_url: str, room_id: str
-    ) -> tuple[str, str]:
-        if room_id in failing:
-            raise ValueError(f"Kein Raum gefunden: {room_id}")
-        return (f"Raum {room_id}", room_id)
+    def fake_list_rooms_by_id(
+        session: Any, auth: dict[str, str], base_url: str
+    ) -> dict[str, tuple[str, str]]:
+        # One room-list resolution per call; failing room_ids are simply
+        # absent from the index and therefore produce invalid_room entries.
+        return {
+            room_id: (f"Raum {room_id}", room_id)
+            for room_id in known_room_ids
+            if room_id not in failing
+        }
 
     def fake_get_last_messages(
         session: Any,
@@ -806,7 +920,7 @@ def _mock_messenger(
         "authenticated_session",
         lambda: _context_manager(object(), {}, "https://example.test"),
     )
-    monkeypatch.setattr(iserv_mcp_server, "find_room_by_id", fake_find_room_by_id)
+    monkeypatch.setattr(iserv_mcp_server, "list_rooms_by_id", fake_list_rooms_by_id)
     monkeypatch.setattr(iserv_mcp_server, "get_last_messages", fake_get_last_messages)
 
 
@@ -2263,7 +2377,7 @@ def test_get_last_messages_bundles_sender_and_reply_lookup_into_one_post(
     assert by_body["Antwort"]["reply_to"]["event_id"] == "$p"
     assert by_body["Original"]["event_id"] == "$p"
 
-# --- resolve_replies: gebÃ¼ndelte Reply-AuflÃ¶sung (Issue #18) ---------------
+# --- resolve_replies: gebündelte Reply-Auflösung (Issue #18) ---------------
 
 
 def test_resolve_replies_resolves_known_events_without_upstream_requests(
@@ -2301,9 +2415,9 @@ def test_resolve_replies_resolves_known_events_without_upstream_requests(
         known_events={"$p": parent},
     )
 
-    assert calls == []  # kein /event/-GET, nur der gebÃ¼ndelte Lookup (gepatcht)
+    assert calls == []  # kein /event/-GET, nur der gebündelte Lookup (gepatcht)
     reply = messages[0]["reply_to"]
-    assert reply["event_id"] == "$p"  # Struktur bleibt abwÃ¤rtskompatibel
+    assert reply["event_id"] == "$p"  # Struktur bleibt abwärtskompatibel
     assert reply["sender"] == "Alice"
     assert reply["body"] == "Original"
     assert reply["sent_at"] == "2026-11-19T10:00:00Z"
@@ -2313,7 +2427,7 @@ def test_resolve_replies_fetches_only_missing_events_and_tolerates_failures(
     monkeypatch,
 ) -> None:
     """Nur nicht lokal vorhandene Ziele werden per /event/ geholt (parallel);
-    ein fehlschlagender Fetch Ã¤ndert nichts an den Ã¼brigen replies."""
+    ein fehlschlagender Fetch ändert nichts an den übrigen replies."""
     from urllib.parse import unquote
 
     ok = _event("$ok", NOW - timedelta(hours=3), sender="@alice:server", body="Original OK")
@@ -2422,7 +2536,7 @@ def test_get_last_messages_resolves_replies_from_fetched_pages_without_event_get
 def test_get_last_messages_fetches_reply_targets_outside_fetched_pages(
     monkeypatch,
 ) -> None:
-    """ Ziele auÃŸerhalb der geholten Seiten werden genau einmal (parallel) nachgeladen."""
+    """ Ziele außerhalb der geholten Seiten werden genau einmal (parallel) nachgeladen."""
     from urllib.parse import unquote
 
     ancient = _event("$ancient", NOW - timedelta(days=10), sender="@alice:server", body="Uralt")
@@ -2470,7 +2584,7 @@ def test_get_last_messages_fetches_reply_targets_outside_fetched_pages(
 def test_get_unread_messages_resolves_replies_from_sync_timeline_without_event_gets(
     monkeypatch,
 ) -> None:
-    """Unread-Replies lÃ¶sen sich aus der Sync-Timeline ohne /event/-GETs."""
+    """Unread-Replies lösen sich aus der Sync-Timeline ohne /event/-GETs."""
     parent = _event("$p", NOW - timedelta(hours=2), sender="@alice:server", body="Original")
     child = _event(
         "$c",
