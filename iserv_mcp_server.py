@@ -39,10 +39,10 @@ from mcp.types import BlobResourceContents, EmbeddedResource, TextContent
 from iserv_messenger_rooms import (
     DEFAULT_MESSAGE_WINDOW_HOURS,
     authenticate_messenger,
-    find_room_by_id,
     get_last_messages,
     get_unread_messages,
     list_room_details,
+    list_rooms_by_id,
     login,
     matrix_headers,
     normalize_host,
@@ -529,9 +529,15 @@ def messages(
         until_value = parse_iso8601(until, "until") if until else None
         results: list[dict[str, Any]] = []
         with authenticated_session() as (session, auth, base_url):
+            # Resolve the joined-room list exactly ONCE per call (a single
+            # Matrix sync for all requested room_ids) instead of running one
+            # full sync per room via find_room_by_id().
+            rooms_by_id = list_rooms_by_id(session, auth, base_url)
             for room_id in room_ids:
                 try:
-                    room = find_room_by_id(session, auth, base_url, room_id)
+                    room = rooms_by_id.get(room_id)
+                    if room is None:
+                        raise ValueError(f"Kein Raum gefunden: {room_id}")
                     results.append({
                         "room_id": room_id,
                         "room_name": room[0],
