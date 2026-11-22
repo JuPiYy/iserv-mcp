@@ -3002,3 +3002,316 @@ def test_get_unread_messages_resolves_replies_from_sync_timeline_without_event_g
     assert reply["body"] == "Original"
 
 
+
+
+# ---------------------------------------------------------------------------
+# Issue #24: Timeouts senken + Retry mit Backoff (iserv_http)
+# ---------------------------------------------------------------------------
+
+import iserv_http  # noqa: E402
+
+
+class _RetryResponse:
+    def __init__(self, status_code: int = 200, payload: dict | None = None, text: str = "") -> None:
+        self.status_code = status_code
+        self._payload = payload or {}
+        self.text = text
+        self.headers: dict[str, str] = {}
+
+    def raise_for_status(self) -> None:
+        if self.status_code >= 400:
+            raise requests.HTTPError(f"{self.status_code} Error", response=self)
+
+    def json(self) -> dict:
+        return self._payload
+
+
+class _RetrySession:
+    """Fake session: each call consumes one outcome (exception or response)."""
+
+    def __init__(self, outcomes: list) -> None:
+        self.outcomes = list(outcomes)
+        self.calls: list[tuple[str, str, dict]] = []
+        self.headers: dict[str, str] = {}
+        self._method = "GET"
+
+    def _next(self, url: str, kwargs: dict):
+        self.calls.append((self._method, url, kwargs))
+        outcome = self.outcomes.pop(0) if self.outcomes else _RetryResponse(200)
+        if isinstance(outcome, Exception):
+            raise outcome
+        return outcome
+
+    def get(self, url: str, **kwargs: Any) -> _RetryResponse:
+        self._method = "GET"
+        return self._next(url, kwargs)
+
+    def post(self, url: str, **kwargs: Any) -> _RetryResponse:
+        self._method = "POST"
+        return self._next(url, kwargs)
+
+    def close(self) -> None:
+        pass
+
+
+def test_request_with_retry_retries_transient_errors_with_exponential_backoff(
+    monkeypatch,
+) -> None:
+    sleeps: list[float] = []
+    monkeypatch.setattr(iserv_http, "_sleep", sleeps.append)
+    session = _RetrySession([
+        requests.ConnectionError("kaputt"),
+        requests.Timeout("zu langsam"),
+        _RetryResponse(200, {"ok": True}),
+    ])
+    result = iserv_http.request_with_retry(session, "GET", "https://x.test/a")
+    assert result.json() == {"ok": True}
+    assert len(session.calls) == 3
+    assert sleeps == [0.5, 1.0]  # exponentielles Backoff, Basis 0.5 s
+    # Default-Timeout ist das (connect, read)-Tupel, nicht mehr ein Skalar
+    for _, _, kwargs in session.calls:
+        assert kwargs["timeout"] == (
+            iserv_http.CONNECT_TIMEOUT,
+            iserv_http.READ_TIMEOUT,
+        )
+        assert kwargs["timeout"] == (5.0, 15.0)
+
+
+def test_request_with_retry_retries_5xx_but_never_4xx(monkeypatch) -> None:
+    monkeypatch.setattr(iserv_http, "_sleep", lambda _s: None)
+    session_5xx = _RetrySession([
+        _RetryResponse(500),
+        _RetryResponse(503),
+        _RetryResponse(200, {"ok": 1}),
+    ])
+    result = iserv_http.request_with_retry(session_5xx, "GET", "https://x.test/")
+    assert result.status_code == 200 and len(session_5xx.calls) == 3
+
+    session_4xx = _RetrySession([_RetryResponse(401)])
+    result = iserv_http.request_with_retry(session_4xx, "GET", "https://x.test/")
+    # 4xx wird NICHT retried; die Response geht an den Caller (raise_for_status)
+    assert result.status_code == 401 and len(session_4xx.calls) == 1
+
+
+def test_request_with_retry_gives_up_after_attempts_and_reraises(monkeypatch) -> None:
+    monkeypatch.setattr(iserv_http, "_sleep", lambda _s: None)
+    session = _RetrySession([requests.ConnectionError("x")] * 5)
+    with pytest.raises(requests.ConnectionError):
+        iserv_http.request_with_retry(
+            session, "GET", "https://x.test/", attempts=3, backoff=0
+        )
+    assert len(session.calls) == 3
+
+
+def test_request_with_retry_shrinks_timeout_to_deadline_and_stops(
+    monkeypatch,
+) -> None:
+    # gefaelschte Uhr: Request laeuft "langsam", Deadline begrenzt die Versuche
+    times = iter([0.0, 0.0, 20.0, 20.0, 40.0, 40.0])
+    monkeypatch.setattr(iserv_http, "_now", lambda: next(times))
+    monkeypatch.setattr(iserv_http, "_sleep", lambda _s: None)
+    session = _RetrySession([requests.Timeout("t")] * 5)
+    with pytest.raises(requests.Timeout):
+        iserv_http.request_with_retry(
+            session,
+            "GET",
+            "https://x.test/",
+            timeout=(5.0, 15.0),
+            attempts=5,
+            backoff=0.5,
+            max_seconds=30.0,
+        )
+    timeouts = [kwargs["timeout"] for _, _, kwargs in session.calls]
+    assert timeouts[0] == (5.0, 15.0)  # volle Deadline verfuegbar
+    assert timeouts[1] == (5.0, 10.0)  # auf Rest-Deadline geschrumpft
+    assert len(session.calls) == 2  # 3. Versuch entfaellt: Deadline erreicht
+
+
+def test_run_parallel_preserves_order_and_bounds_workers(monkeypatch) -> None:
+    monkeypatch.setattr(iserv_http, "MAX_WORKERS", 3)
+    seen_threads: set[int] = set()
+    lock = threading.Lock()
+
+    def work(i: int) -> int:
+        with lock:
+            seen_threads.add(threading.get_ident())
+        time.sleep(0.01)
+        return i * 2
+
+    result = iserv_http.run_parallel(work, range(10))
+    assert result == [i * 2 for i in range(10)]
+    assert 1 < len(seen_threads) <= 3  # parallel, aber begrenzt
+
+
+def test_run_parallel_propagates_exceptions() -> None:
+    def work(i: int) -> int:
+        if i == 2:
+            raise ValueError("kaputt")
+        return i
+
+    with pytest.raises(ValueError):
+        iserv_http.run_parallel(work, range(5))
+
+
+def test_matrix_get_goes_through_retry_layer_with_tuple_timeout(
+    monkeypatch,
+) -> None:
+    monkeypatch.setattr(iserv_http, "_sleep", lambda _s: None)
+    session = _RetrySession([
+        requests.ConnectionError("flaky"),
+        _RetryResponse(200, {"chunk": [1, 2]}),
+    ])
+    data = iserv_messenger_rooms.matrix_get(
+        session,
+        "https://matrix.test",
+        {"access_token": "tok", "user_id": "@u:s"},
+        "/_matrix/x",
+        params={"a": "b"},
+    )
+    assert data == {"chunk": [1, 2]}
+    assert len(session.calls) == 2  # 1 transienter Fehler wurde retried
+    assert session.calls[0][2]["timeout"] == (5.0, 15.0)
+    assert session.calls[0][2]["headers"]["Authorization"] == "Bearer tok"
+    assert session.calls[0][2]["params"] == {"a": "b"}
+
+
+class _LoginResponse:
+    def __init__(self, text: str = "", url: str = "https://x.test/") -> None:
+        self.text = text
+        self.url = url
+        self.status_code = 200
+
+    def raise_for_status(self) -> None:
+        pass
+
+
+class _LoginSession:
+    def __init__(self, *, fail_first_get: bool = False) -> None:
+        self.calls: list[tuple[str, str, dict]] = []
+        self.headers: dict[str, str] = {}
+        self.cookies: dict[str, str] = {"IServSAT": "x"}
+        self._fail_first_get = fail_first_get
+        self._get_count = 0
+
+    def get(self, url: str, **kwargs: Any) -> _LoginResponse:
+        self.calls.append(("GET", url, kwargs))
+        self._get_count += 1
+        if self._fail_first_get and self._get_count == 1:
+            raise requests.ConnectionError("flaky")
+        if url.endswith("/iserv/"):
+            return _LoginResponse(
+                '<meta http-equiv="refresh" content="0;url=/iserv/app/authentication/redirect?x=1">',
+                url,
+            )
+        return _LoginResponse()
+
+    def post(self, url: str, **kwargs: Any) -> _LoginResponse:
+        self.calls.append(("POST", url, kwargs))
+        return _LoginResponse()
+
+    def close(self) -> None:
+        pass
+
+
+def test_login_uses_retry_layer_and_tuple_timeouts(monkeypatch) -> None:
+    monkeypatch.setattr(iserv_http, "_sleep", lambda _s: None)
+    session = _LoginSession(fail_first_get=True)
+    iserv_messenger_rooms.login(session, "https://x.test", "u", "p")
+    gets = [c for c in session.calls if c[0] == "GET"]
+    posts = [c for c in session.calls if c[0] == "POST"]
+    assert len(gets) == 4 and len(posts) == 1  # erstes GET wurde einmal retried
+    for _, _, kwargs in session.calls:
+        assert kwargs["timeout"] == (iserv_http.CONNECT_TIMEOUT, iserv_http.READ_TIMEOUT)
+        assert kwargs["timeout"] == (5.0, 15.0)  # statt bisher timeout=20
+
+
+class _FlakyWebResponse:
+    def __init__(self, text: str, status_code: int) -> None:
+        self.text = text
+        self.status_code = status_code
+        self.headers: dict[str, str] = {}
+
+    def raise_for_status(self) -> None:
+        if self.status_code >= 400:
+            raise requests.HTTPError(f"{self.status_code} Error", response=self)
+
+
+class _FlakyWebSession:
+    """Listenseiten liefern die geplanten Statuscodes (500/401/...), dann 200."""
+
+    def __init__(self, planned_statuses: list[int]) -> None:
+        self.planned = list(planned_statuses)
+        self.statuses: list[int] = []
+        self.headers: dict[str, str] = {}
+        self.requests: list[dict[str, Any]] = []
+
+    def get(self, url: str, **kwargs: Any) -> _FlakyWebResponse:
+        from urllib.parse import urlparse
+
+        self.requests.append({"url": url, **kwargs})
+        path = urlparse(url).path
+        params = kwargs.get("params") or {}
+        if path == "/iserv/exercise":
+            status = self.planned.pop(0) if self.planned else 200
+            self.statuses.append(status)
+            return _FlakyWebResponse(
+                list_page_html(_apply_filters(CURRENT_EXERCISES, params), "/c.csv"),
+                status,
+            )
+        if path == "/iserv/exercise/past/exercise":
+            status = self.planned.pop(0) if self.planned else 200
+            self.statuses.append(status)
+            return _FlakyWebResponse(
+                list_page_html(_apply_filters(PAST_EXERCISES, params), "/p.csv"),
+                status,
+            )
+        return _FlakyWebResponse("not found", 404)
+
+    def close(self) -> None:
+        pass
+
+
+def test_homework_retries_transient_5xx_and_then_succeeds(monkeypatch) -> None:
+    monkeypatch.setattr(iserv_http, "_sleep", lambda _s: None)
+    session = _FlakyWebSession([500, 500])  # aktuelle Liste: 500, 500, dann 200
+    _install_homework_backend(monkeypatch, session)
+    payload = _call_homework({})
+    assert [e["id"] for e in payload] == [9001, 101, 202, 303]
+    assert session.statuses == [500, 500, 200, 200]  # Retry nur bei 5xx
+
+
+def test_homework_does_not_retry_4xx(monkeypatch) -> None:
+    # Stack-Semantik (Kontrakt B): die Transportschicht retried 4xx nie;
+    # bei finaler 401-Antwort gibt es genau einmal Re-Auth + genau 1 Replay.
+    # Der Mock antwortet deshalb dauerhaft 401 -> nach initial + Replay ist
+    # Schluss mit upstream_error und genau 2 Requests.
+    monkeypatch.setattr(iserv_http, "_sleep", lambda _s: None)
+    session = _FlakyWebSession([401, 401])
+    _install_homework_backend(monkeypatch, session)
+    payload = _call_homework_error({})
+    assert payload["error"]["code"] == "upstream_error"
+    assert session.statuses == [401, 401]  # initial + genau 1 Replay, kein Transport-Retry bei 4xx
+
+
+class _DetailConnErrorSession(_FakeWebSession):
+    def get(self, url: str, **kwargs: Any) -> _FakeWebResponse:
+        from urllib.parse import urlparse
+
+        if "/show/" in urlparse(url).path:
+            self.requests.append({"url": url, **kwargs})
+            raise requests.ConnectionError("Detail-Endpunkt kaputt")
+        return super().get(url, **kwargs)
+
+
+def test_homework_detail_connection_error_is_retried_then_skipped_per_entry(
+    monkeypatch,
+) -> None:
+    monkeypatch.setattr(iserv_http, "_sleep", lambda _s: None)
+    session = _DetailConnErrorSession()
+    _install_homework_backend(monkeypatch, session)
+    payload = _call_homework({"status": "past", "include_details": True})
+    assert isinstance(payload, list) and len(payload) == 3
+    assert all("description" not in e for e in payload)
+    show_requests = [r for r in session.requests if "/show/" in r["url"]]
+    # 3 Detailseiten x 3 Versuche (1 + 2 Retries), dann pro Eintrag uebersprungen
+    assert len(show_requests) == 9

@@ -41,6 +41,161 @@ STATE = (
 )
 CODE = "mock-code:abc123"
 
+# --- Messenger/Matrix fixtures (for the issue-24 live checks) --------------
+
+MOCK_ACCESS_TOKEN = "mock-matrix-access-token"
+MOCK_USER_ID = "@mockuser:mock"
+
+DISPLAY_NAMES = {
+    "@mockuser:mock": "Mock User",
+    "@anna:mock": "Anna Beispiel",
+    "@ben:mock": "Ben Muster",
+    "@caro:mock": "Caro Test",
+    "@david:mock": "David Probe",
+    "@emil:mock": "Emil Demo",
+}
+
+# Rooms of the synthetic Matrix sync. Named rooms carry m.room.name in
+# state; unnamed rooms have NO member events in state (lazy loading), so
+# the client must fetch /rooms/{id}/members per room.
+MATRIX_ROOMS: dict[str, dict] = {
+    "!klasse:mock": {
+        "name": "Klasse 10a",
+        "members": ["@anna:mock", "@ben:mock"],
+        "unread": 2,
+        "messages": [
+            {"sender": "@anna:mock", "body": "Hat jemand die Aufgabe 3?", "minutes_ago": 30},
+            {"sender": "@ben:mock", "body": "Ja, ich schicke sie dir", "minutes_ago": 25,
+             "reply_to": "first"},
+        ],
+    },
+    "!dm-anna:mock": {
+        "name": None,
+        "members": ["@anna:mock"],
+        "unread": 1,
+        "messages": [{"sender": "@anna:mock", "body": "Bis später!", "minutes_ago": 10}],
+    },
+    "!dm-ben:mock": {
+        "name": None,
+        "members": ["@ben:mock"],
+        "unread": 0,
+        "messages": [{"sender": "@ben:mock", "body": "Alte Nachricht", "minutes_ago": 300}],
+    },
+    "!dm-caro:mock": {
+        "name": None,
+        "members": ["@caro:mock"],
+        "unread": 1,
+        "messages": [{"sender": "@caro:mock", "body": "Ping", "minutes_ago": 5}],
+    },
+    "!dm-david:mock": {
+        "name": None,
+        "members": ["@david:mock"],
+        "unread": 0,
+        "messages": [],
+    },
+    "!dm-emil:mock": {
+        "name": None,
+        "members": ["@emil:mock"],
+        "unread": 0,
+        "messages": [],
+    },
+}
+
+MOCK_MEDIA_BYTES = b"mock-media-content-for-issue-24"
+
+
+def _matrix_message_event(room_id: str, index: int, spec: dict, now_ms: int) -> dict:
+    event_id = f"$msg-{room_id}-{index}"
+    content: dict = {"msgtype": "m.text", "body": spec["body"]}
+    if spec.get("reply_to") == "first" and index > 0:
+        first_id = f"$msg-{room_id}-0"
+        content["m.relates_to"] = {"m.in_reply_to": {"event_id": first_id}}
+        content["body"] = f"> <{spec['sender']}> {spec['body']}\n\nAntwort {index}"
+    return {
+        "type": "m.room.message",
+        "event_id": event_id,
+        "sender": spec["sender"],
+        "origin_server_ts": now_ms - spec["minutes_ago"] * 60_000,
+        "content": content,
+        "room_id": room_id,
+    }
+
+
+def _matrix_room_state(room_id: str, spec: dict, now_ms: int) -> dict:
+    state_events = []
+    if spec.get("name"):
+        state_events.append({
+            "type": "m.room.name",
+            "state_key": "",
+            "sender": MOCK_USER_ID,
+            "origin_server_ts": now_ms - 86_400_000,
+            "event_id": f"$name-{room_id}",
+            "content": {"name": spec["name"]},
+        })
+    return {"events": state_events}
+
+
+def matrix_sync_payload() -> dict:
+    now_ms = int(time.time() * 1000)
+    join: dict[str, dict] = {}
+    for room_id, spec in MATRIX_ROOMS.items():
+        join[room_id] = {
+            "state": _matrix_room_state(room_id, spec, now_ms),
+            "timeline": {
+                "events": [
+                    _matrix_message_event(room_id, i, m, now_ms)
+                    for i, m in enumerate(spec["messages"])
+                ],
+                "limited": False,
+                "prev_batch": "t0",
+            },
+            "account_data": {"events": []},
+            "unread_notifications": {"notification_count": spec["unread"]},
+        }
+    return {
+        "next_batch": "s1",
+        "rooms": {"join": join, "invite": {}, "leave": {}},
+        "presence": {"events": []},
+    }
+
+
+def matrix_room_messages(room_id: str) -> dict:
+    now_ms = int(time.time() * 1000)
+    spec = MATRIX_ROOMS.get(room_id, {"messages": []})
+    chunk = [
+        _matrix_message_event(room_id, i, m, now_ms)
+        for i, m in enumerate(spec["messages"])
+    ]
+    chunk.reverse()  # dir=b: newest first
+    return {"chunk": chunk, "start": "s0", "end": None}
+
+
+def matrix_room_members(room_id: str) -> dict:
+    spec = MATRIX_ROOMS.get(room_id, {"members": []})
+    now_ms = int(time.time() * 1000)
+    chunk = [
+        {
+            "type": "m.room.member",
+            "state_key": member,
+            "sender": member,
+            "origin_server_ts": now_ms - 86_400_000,
+            "event_id": f"$member-{room_id}-{member}",
+            "content": {"membership": "join", "displayname": DISPLAY_NAMES.get(member)},
+        }
+        for member in spec["members"]
+    ]
+    return {"chunk": chunk}
+
+
+def _find_matrix_event(room_id: str, event_id: str) -> dict | None:
+    now_ms = int(time.time() * 1000)
+    spec = MATRIX_ROOMS.get(room_id, {"messages": []})
+    for i, message in enumerate(spec["messages"]):
+        event = _matrix_message_event(room_id, i, message, now_ms)
+        if event["event_id"] == event_id:
+            return event
+    return None
+
 # Synthetic exercise data -------------------------------------------------
 
 TAGS = {"3": "Englisch", "7": "Mathematik"}
@@ -1024,6 +1179,31 @@ class MockIservHandler(BaseHTTPRequestHandler):
     def log_message(self, *args):  # keep test output quiet
         pass
 
+    def _inject_faults(self, path: str) -> bool:
+        """Issue-24 test hooks: hang / transient-failure injection / latency.
+
+        Returns True when a fault response was already sent (hang paths
+        answer only after the client gave up; transient failures answer
+        immediately with the planned status code).
+        """
+        server = self.server  # type: ignore[attr-defined]
+        for substr in getattr(server, "hang_paths", ()):
+            if substr and substr in path:
+                time.sleep(getattr(server, "hang_seconds", 120))
+                self._send(200, b"hung-too-late")
+                return True
+        for substr, statuses in list(getattr(server, "fail_plan", {}).items()):
+            if substr and substr in path and statuses:
+                self._send(statuses.pop(0), b"mock injected transient failure")
+                return True
+        delay = getattr(server, "request_delay", 0.0)
+        if delay:
+            time.sleep(delay)
+        return False
+
+    def _matrix_authorized(self) -> bool:
+        return self.headers.get("Authorization", "") == f"Bearer {MOCK_ACCESS_TOKEN}"
+
     def _send(self, status: int, body: bytes, content_type: str = "text/html; charset=utf-8",
               headers: list[tuple[str, str]] | None = None) -> None:
         # request log: one entry per response; RequestLogEntry is a
@@ -1036,13 +1216,16 @@ class MockIservHandler(BaseHTTPRequestHandler):
             lock = getattr(self.server, "request_lock", None) or threading.Lock()
             with lock:
                 log.append(entry)
-        self.send_response(status)
-        self.send_header("Content-Type", content_type)
-        self.send_header("Content-Length", str(len(body)))
-        for name, value in headers or []:
-            self.send_header(name, value)
-        self.end_headers()
-        self.wfile.write(body)
+        try:
+            self.send_response(status)
+            self.send_header("Content-Type", content_type)
+            self.send_header("Content-Length", str(len(body)))
+            for name, value in headers or []:
+                self.send_header(name, value)
+            self.end_headers()
+            self.wfile.write(body)
+        except (BrokenPipeError, ConnectionResetError):
+            pass  # client already timed out (hang tests, issue #24)
 
     def _redirect(self, location: str, headers: list[tuple[str, str]] | None = None) -> None:
         self._send(302, b"", "text/html; charset=utf-8",
@@ -1242,6 +1425,8 @@ class MockIservHandler(BaseHTTPRequestHandler):
         path = parsed.path
         query = parse_qs(parsed.query)
         port = self.server.server_port  # type: ignore[attr-defined]
+        if self._inject_faults(path):
+            return
 
         if path == "/iserv/auth/login":
             target = query.get("_target_path", [_authorize_query().replace("HOST:PORT", f"{HOST}:{port}")])
@@ -1407,6 +1592,8 @@ class MockIservHandler(BaseHTTPRequestHandler):
         body = self.rfile.read(length).decode("utf-8", "replace")
         form = parse_qs(body)
         port = self.server.server_port  # type: ignore[attr-defined]
+        if self._inject_faults(parsed.path):
+            return
 
         if parsed.path == "/iserv/messenger/api/lookup/account":
             if not self._authenticated():
@@ -1516,6 +1703,10 @@ class MockIservServer(ThreadingHTTPServer):
         self.latency = float(latency)
         self.latency_ms = max(float(latency_ms), float(latency))
         self.request_delay = 0.0  # issue #21: per-request RTT in seconds
+        # issue #24 fault injection (retry/timeout/hang live checks)
+        self.hang_paths: tuple = ()       # substrings that hang for hang_seconds
+        self.hang_seconds = 120.0
+        self.fail_plan: dict = {}         # substring -> list of status codes
         self.token_epoch = 0
         self.expire_tokens = False
         self.web_expire = False
