@@ -42,6 +42,7 @@ from iserv_messenger_rooms import (
     DEFAULT_MESSAGE_WINDOW_HOURS,
     authenticate_messenger,
     get_last_messages,
+    get_unread_count,
     get_unread_messages,
     list_room_details,
     list_rooms_by_id,
@@ -596,7 +597,10 @@ def context() -> Any:
         Provides situational awareness for a consuming agent: the server's
         local date, time, weekday, timezone (name and UTC offset) and whether
         unread iServ Messenger messages exist (count). The unread check is
-        read-only and never marks messages as read.
+        read-only and never marks messages as read; it is deliberately
+        lightweight (a single minimal Matrix sync that only evaluates the
+        unread notification counts) because only the NUMBER is needed here —
+        use unread_messages when the actual unread messages are required.
 
     When to call:
         Call this FIRST, before any other iServ tool, so the agent knows the
@@ -624,13 +628,12 @@ def context() -> Any:
     }
     try:
         with authenticated_session() as (session, auth, base_url):
-            unread_rooms = get_unread_messages(session, auth, base_url)
+            unread_count = get_unread_count(session, auth, base_url)
     except IservMcpError as error:
         result.update(
             unread_available=None, unread_count=None, error=error.as_dict()
         )
         return result
-    unread_count = sum(len(room.get("messages", [])) for room in unread_rooms)
     result.update(unread_available=unread_count > 0, unread_count=unread_count)
     return result
 
